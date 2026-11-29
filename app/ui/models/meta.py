@@ -15,6 +15,12 @@ class Meta(BaseModel):
 
     gen_params: LessonGenParams = Field(default_factory=LessonGenParams)
 
+    def clamp_progress_idx(self):
+        if self.progress_idx >= self.total:
+            self.progress_idx = self.total - 1
+        if self.progress_idx < 0:
+            self.progress_idx = 0
+
 class MetaUpdate(TypedDict, total=False):
     name: str
     time_created: float

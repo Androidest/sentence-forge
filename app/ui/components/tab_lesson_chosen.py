@@ -288,13 +288,13 @@ class Tab_Lesson_Chosen:
                 input.submit(
                     self.on_click_submit, 
                     inputs=[s_cur_meta, s_progress_idx, msg, s_words, *inputs], 
-                    outputs=[s_cur_meta, msg]
+                    outputs=[msg, s_cur_meta, audio_out, regenerate_speak]
                 )
                 
             submit_btn.click(
                 self.on_click_submit, 
                 inputs=[s_cur_meta, s_progress_idx, msg, s_words, *inputs], 
-                outputs=[s_cur_meta, msg]
+                outputs=[msg, s_cur_meta, audio_out, regenerate_speak]
             )
 
     def on_exit_lesson(self, lessons: dict, meta: Meta, pending_update_meta:tuple) -> tuple:
@@ -357,13 +357,11 @@ class Tab_Lesson_Chosen:
         return new_lessons, new_cur_lesson
     
     def on_click_prev(self, meta: Meta, progress_idx: int):
-        meta = self.state_lesson.update_progress(meta.model_copy(), progress_idx - 1)
-        meta = self.state_lesson.save_meta(meta)
+        meta = self.state_lesson.save_meta(meta, progress_idx=progress_idx - 1)
         return meta, None, gr.update(interactive=False)
 
     def on_click_next(self, meta: Meta, progress_idx: int):
-        meta = self.state_lesson.update_progress(meta.model_copy(), progress_idx + 1)
-        meta = self.state_lesson.save_meta(meta)
+        meta = self.state_lesson.save_meta(meta, progress_idx=progress_idx + 1)
         return meta, None, gr.update(interactive=False)
 
     def on_click_submit(self, meta: Meta, progress_idx: int, old_msg: str, words: list[str], *inputs):
@@ -393,20 +391,16 @@ class Tab_Lesson_Chosen:
                 message += ERROR_TEMPLATE.format(msg=f"{incorrect_count} words are incorrect.")
 
         if message == "":
-            new_meta = meta.model_copy()
             if old_msg != PASSED_MSG:
                 message = PASSED_MSG
-                new_meta = self.state_lesson.set_pass_phrase(new_meta, progress_idx, True)
-                new_meta = self.state_lesson.make_brief_meta(new_meta)
-                new_meta = self.state_lesson.save_meta(new_meta)
-                return new_meta, message
+                self.state_lesson.set_pass_phrase(meta, progress_idx, True)
+                new_meta = self.state_lesson.save_meta(meta)
+                return message, new_meta, gr.skip(), gr.skip() 
             else:
                 # If this page is already passed, this `submit` will switch to the next page.   
-                new_meta = self.state_lesson.update_progress(new_meta, progress_idx + 1)
-                new_meta = self.state_lesson.save_meta(new_meta)
-                return new_meta, gr.skip()
+                return gr.skip(), *self.on_click_next(meta, progress_idx)
 
-        return meta, message
+        return gr.skip(), message, gr.skip(), gr.skip()
 
     def on_click_favourite_origin(self, origin_meta: Meta, progress_idx: int, sheet: Sheet, pendind_update_meta: tuple):
         origin_meta = origin_meta.model_copy()
@@ -442,10 +436,7 @@ class Tab_Lesson_Chosen:
         return fav_meta, pendind_update_meta, fav_sheet, progress_idx
 
     def on_click_restart(self, meta: Meta):
-        # if flag is IS_PASSED, then ignore it(delete it), 
-        # else if the flags have other bits set, then just clear the IS_PASSED bit
-        meta = meta.model_copy()
-        meta = self.state_lesson.reset_meta(meta)
+        self.state_lesson.reset_meta(meta)
         meta = self.state_lesson.save_meta(meta)
         return meta
 

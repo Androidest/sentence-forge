@@ -170,7 +170,6 @@ class State_Lesson:
                 self.save_meta(fav_meta)
 
         self.set_favourite_phrase(meta, idx, True)
-        self.make_brief_meta(meta)
         self.save_meta(meta)
 
     def delete_favourite(
@@ -228,7 +227,6 @@ class State_Lesson:
         # remove the favourite flag from the origin meta
         if origin_meta != None and origin_idx > -1:
             self.set_favourite_phrase(origin_meta, origin_idx, False)
-            self.make_brief_meta(origin_meta)
             self.save_meta(origin_meta)
             pending_origin = origin_meta.name
 
@@ -247,7 +245,7 @@ class State_Lesson:
                     flags[str(int(k)-1)] = v
 
             fav_meta.phrases_flag = flags
-            fav_meta = self.make_brief_meta(fav_meta, len(fav_sheet))
+            self.make_brief_meta(fav_meta, len(fav_sheet))
             fav_meta = self.save_meta(fav_meta)
 
         return fav_sheet, pending_origin
@@ -315,8 +313,8 @@ class State_Lesson:
             name = lesson_name,
             time_created = sheet.get_time_created(),
             gen_params = gen_params if gen_params else LessonGenParams(),
+            total=len(sheet),
         )
-        meta = self.make_brief_meta(meta, len(sheet))
         return meta
 
     def save_meta(
@@ -332,8 +330,8 @@ class State_Lesson:
         if meta:
             name = meta.name
         elif "name" in updates:
-             name = updates["name"]
-             
+            name = updates["name"]
+
         if not name:
             raise ValueError(f"No name provided. Not found in neither `meta` or `updates` parameters.")
         
@@ -359,6 +357,9 @@ class State_Lesson:
         # ensure full meta
         meta = Meta.model_validate(meta_dict)
 
+        # ensure correct progress idx
+        meta.clamp_progress_idx()
+
         # Save meta to file
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump(meta.model_dump(), f, ensure_ascii=False, indent=4)
@@ -378,7 +379,7 @@ class State_Lesson:
         else:
             sheet = self.load_sheet(lesson_name)
             meta = self.create_default_meta(lesson_name, sheet)
-            self.save_meta(meta)
+            meta = self.save_meta(meta)
             return meta
 
     def delete_meta(
@@ -398,7 +399,6 @@ class State_Lesson:
         meta.name = new_name
         return self.save_meta(meta)
 
-
     def make_brief_meta(
         self, 
         meta: Meta, 
@@ -407,7 +407,7 @@ class State_Lesson:
         
         if total is not None:
             meta.total = total
-            self.update_progress(meta, meta.progress_idx)
+            meta.clamp_progress_idx()
 
         correct_count = 0
         favourite_count = 0
@@ -420,21 +420,6 @@ class State_Lesson:
 
         meta.correct_count = correct_count
         meta.favourite_count = favourite_count
-
-        return meta
-
-    def update_progress(
-        self, 
-        meta: Meta, 
-        idx: int
-    ) -> Meta:
-        
-        if idx >= meta.total:
-            idx = meta.total - 1
-        if idx < 0:
-            idx = 0
-        meta.progress_idx = idx
-        return meta
 
     def is_phrase_passed(
         self, 
@@ -450,27 +435,22 @@ class State_Lesson:
     ) -> bool:
         return meta.phrases_flag.get(str(idx), 0) & IS_FAVORITE == IS_FAVORITE
 
-    def toggle_phrase_favorite(
-        self, 
-        meta: Meta, 
-        idx: int
-    ) -> Meta:
-        meta.phrases_flag[str(idx)] = meta.phrases_flag.get(str(idx), 0) ^ IS_FAVORITE
-        return meta
-
     def set_favourite_phrase(
         self, 
         meta: Meta, 
         idx: int, 
         is_favourite: bool
     ) -> Meta:
-        
-        if is_favourite:
+
+        is_already_favourite = self.is_phrase_favourite(meta, idx)
+        if is_favourite and not is_already_favourite:
             meta.phrases_flag[str(idx)] = meta.phrases_flag.get(str(idx), 0) | IS_FAVORITE
-        else:
+            meta.favourite_count += 1
+        elif not is_favourite and is_already_favourite:
             meta.phrases_flag[str(idx)] = meta.phrases_flag.get(str(idx), 0) & ~IS_FAVORITE
             if meta.phrases_flag[str(idx)] == 0:
                 del meta.phrases_flag[str(idx)]
+            meta.favourite_count -= 1
         return meta
     
     def set_pass_phrase(
@@ -479,11 +459,14 @@ class State_Lesson:
         idx: int, 
         is_correct: bool
     ) -> Meta:
-        
-        if is_correct:
+        is_already_passed = self.is_phrase_passed(meta, idx)
+        if is_correct and not is_already_passed:
             meta.phrases_flag[str(idx)] = meta.phrases_flag.get(str(idx), 0) | IS_PASSED
-        else:
+            meta.correct_count += 1
+        elif not is_correct and is_already_passed:
             meta.phrases_flag[str(idx)] = meta.phrases_flag.get(str(idx), 0) & ~IS_PASSED
+            meta.correct_count -= 1
+
         return meta
 
     def reset_meta(
@@ -492,12 +475,12 @@ class State_Lesson:
     ) -> Meta:
         
         meta.phrases_flag = {
-            idx: flag & ~IS_PASSED
-            for idx, flag in meta.phrases_flag.items() if flag != IS_PASSED
+            idx: flag & ~IS_PASSED # set the bit for `is_passed` to 0
+            for idx, flag in meta.phrases_flag.items() 
+            if flag != IS_PASSED # omit the flags with the `is_pass` bit set alone
         }
         meta.progress_idx = 0 # back to the first phrase
-        meta = self.make_brief_meta(meta)
-        return meta
+        meta.correct_count = 0
     
     # endregion Meta Management Functions
 

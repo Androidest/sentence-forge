@@ -168,13 +168,13 @@ class Tab_AI:
                             gr.Markdown('<span style="color:green; font-weight:bold;">Using</span>')
 
 
-            # the last item is the add button
-            add_btn = gr.Button("➕ Add", variant="secondary") 
-            add_btn.click(
-                self.on_add, 
-                inputs=[state_manager.configs, s_manager_type], 
-                outputs=[state_manager.configs],
-            )
+        # the last item is the add button
+        add_btn = gr.Button("➕ Add", variant="secondary") 
+        add_btn.click(
+            self.on_add, 
+            inputs=[state_manager.configs, s_manager_type], 
+            outputs=[state_manager.configs],
+        )
 
     def on_change_model_provider(
         self, 

@@ -14,7 +14,7 @@ class SortBar:
         self.state_lesson = state_lesson
         
         with gr.Column(scale=0): # using column to limit the width
-            with gr.Row(scale=0, elem_classes=["sort-buttons-bar"]): # if using row, @gr.render will copy a new row inside
+            with gr.Row(scale=0, elem_classes=["sort-buttons-bar"]):
 
                 btns = []
                 types = SORTING_OPTIONS.__args__

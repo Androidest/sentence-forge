@@ -151,23 +151,20 @@ class LessonGenInfoDialog:
         trigger: gr.Button,
     ):
         def on_click(
-            metas: dict[str, Meta], 
-            cur_lesson: str, 
+            cur_meta: Meta, 
         ):
-            meta = metas[cur_lesson]
-            params = meta.gen_params.model_dump()
+            params = cur_meta.gen_params.model_dump()
             return (
                 gr.update(visible=True), # for `self.panel``
-                meta.ai_model_name, # self.cur_ai
-                meta.name,
+                cur_meta.ai_model_name, # self.cur_ai
+                cur_meta.name,
                 *[gr.update(value=params[field]) for field in LESSON_GEN_PARAMS_ORDER], # for `*self.form_components``
             )
 
         trigger.click(
             fn=on_click,
             inputs=[
-                self.state_lesson.metas,
-                self.state_lesson.cur_lesson,
+                self.state_lesson.cur_meta,
             ],
             outputs=[
                 self.panel,

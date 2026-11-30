@@ -1,4 +1,5 @@
 import gradio as gr
+
 from app.ui.dialogs.confirm_dialog import ConfirmDialog
 from app.ui.models.meta import Meta
 from app.ui.states.state_tts import State_TTS
@@ -7,6 +8,7 @@ from app.ui.components.tab_lesson_list import Tab_Lesson_List
 from app.ui.components.tab_lesson_chosen import Tab_Lesson_Chosen
 from app.ui.dialogs.gen_lesson_dialog import GenLessonDialog
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
+from app.utils.sheet import Sheet
 
 class Tab_Lesson:
 
@@ -39,20 +41,20 @@ class Tab_Lesson:
                 )
 
             # switch event
-            state_lesson.cur_lesson.change(
-                self.on_cur_lesson_change,
-                inputs=[state_lesson.cur_lesson],
+            state_lesson.cur_sheet.change(
+                self.on_cur_sheet_change,
+                inputs=[state_lesson.cur_sheet],
                 outputs=[lesson_list, lesson_chosen],
             )
 
-    def on_cur_lesson_change(
+    def on_cur_sheet_change(
         self,
-        cur_lesson: str,
+        sheet: Sheet,
     ) -> tuple:
         """
         Switch between the `Chosen` and the `List`
         """
-        is_chosen = cur_lesson != "" and cur_lesson != None
+        is_chosen = sheet != None
         return (
             gr.update(visible=not is_chosen),
             gr.update(visible=is_chosen),

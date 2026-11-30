@@ -79,13 +79,18 @@ class Tab_Lesson_List:
             item_btn.click(
                 self.on_choose_lesson,
                 inputs=[s_meta],
-                outputs=[self.state_lesson.cur_lesson],
+                outputs=[
+                    self.state_lesson.cur_meta,
+                    self.state_lesson.cur_sheet,
+                ],
             )
 
     def on_choose_lesson(self, meta: Meta) -> tuple:
-        lesson_name = meta.name
-        print(f"Choose lesson: {lesson_name}")
+        print(f"Choose lesson: {meta.name}")
         self.state_lesson.save_cache(
-            cur_lesson = lesson_name,
+            cur_lesson = meta.name,
         )
-        return lesson_name
+        return (
+            meta, 
+            self.state_lesson.load_sheet(meta.name),
+        )

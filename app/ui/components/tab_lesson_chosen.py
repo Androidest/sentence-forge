@@ -418,7 +418,7 @@ class Tab_Lesson_Chosen:
                 # If this page is already passed, this `submit` will switch to the next page.   
                 return gr.skip(), *self.on_click_next(meta, progress_idx)
 
-        return gr.skip(), message, gr.skip(), gr.skip()
+        return message, gr.skip(), gr.skip(), gr.skip()
 
     def on_click_favourite_origin(self, origin_meta: Meta, progress_idx: int, sheet: Sheet, pendind_update_meta: tuple):
         origin_meta = origin_meta.model_copy()

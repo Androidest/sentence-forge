@@ -1,52 +1,64 @@
-import os
-import sys
-import multiprocessing
 import webview
 
-# Ensure the working directory is the directory where the exe is located, 
-# so that relative paths such as .data can be persisted correctly.
-if getattr(sys, "frozen", False):
-    os.chdir(os.path.dirname(sys.executable))
+from app.utils.paths import PATH_ICONS, PATH_SPLASH
 
-from app.ui.ui_main import UIMain
-from app.utils.paths import PATH_ICONS
+class DesktopApp:
 
+    def start_window(self):
+        self.window = webview.create_window(
+            "Sentence Forge",
+            html=self.load_splash_hmtl(),
+            width=1200, height=800,
+            text_select=False,
+        )
+    
+        webview.start(
+            func=self.start_service, 
+            icon=str(PATH_ICONS/"icon-64.ico"),
+        )
 
-def main():
-    multiprocessing.freeze_support()
+    def load_splash_hmtl(self):
+        splash_html = open(PATH_SPLASH, encoding="utf-8").read()
+        # import base64
+        # icon = base64.b64encode(open(PATH_ICONS/"icon-no-bg.png", "rb").read()).decode()
+        # splash_html = splash_html.replace("__LOGO_SRC__", f"data:image/png;base64,{icon}")
+        return splash_html
 
-    app = UIMain()
-    app.launch(
-        url="127.0.0.1",
-        port=7878,
-        share=False,
-        inbrowser=False,          # Don't open the browser
-        prevent_thread_lock=True, # Run launch in a background thread without blocking the main thread
-    )
+    def start_service(self):
+        from app.ui.ui_service import UIService
+        self.service = UIService()
+        self.service.launch(
+            url="127.0.0.1",
+            port=7878,
+            share=False,
+            inbrowser=False,          # Don't open the browser
+            prevent_thread_lock=True, # Run launch in a background thread without blocking the main thread
+        )
 
-    webview.create_window(
-        "Sentence Forge", 
-        url=app.body.local_url, 
-        width=1280, 
-        height=800,
-        text_select=True,
-    )
+        self.wait_for_service_ready(self.service.get_local_url())
+        self.window.load_url(self.service.get_local_url())
+    
+    def wait_for_service_ready(self, target_url: str):
+        import time
+        import requests
 
-    # It will block here until the user closes the window
-    webview.start(icon=str(PATH_ICONS/"icon-64.ico"))
+        for _ in range(150):
+            try:
+                if requests.get(target_url, timeout=1).ok:
+                    break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            self.window.load_html("<h1>Loading Timeout</h1>")
+            return
 
-    # === When the user closes the window, the following cleanup logic is executed ===
-    try:
-        # Attempt to shut down the Gradio service
-        if hasattr(app, 'body') and hasattr(app.body, 'close'):
-            app.body.close()
-        elif hasattr(app, 'close'):
-            app.close()
-    except Exception:
-        pass
-        
-    # Force-terminate the current process regardless of whether the cleanup succeeds, to prevent background residues.
-    os._exit(0)
+    def close(self):
+        self.service.close()
 
 if __name__ == "__main__":
-    main()
+    app = DesktopApp()
+    app.start_window()
+    app.close()
+
+    import os
+    os._exit(0)

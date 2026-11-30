@@ -2,7 +2,7 @@ import argparse
 import os
 
 from app.utils.config import config_dict, set_config
-from app.ui.ui_main import UIMain    
+from app.ui.ui_service import UIService    
 
 if __name__ == "__main__":
     # get args
@@ -16,8 +16,8 @@ if __name__ == "__main__":
     from app.utils.config import config
 
     # launch the app
-    app = UIMain()
-    app.launch(
+    service = UIService()
+    service.launch(
         url=config.HOST, 
         port=config.PORT, 
         share=config.SHARE,
@@ -27,4 +27,4 @@ if __name__ == "__main__":
     # `demo` is a predefined name used for hot reloading
     # It will report: AttributeError: module '__main__' has no attribute 'demo',
     # if `demo` is not defined inside __main__
-    demo = app.body 
+    demo = service.body 

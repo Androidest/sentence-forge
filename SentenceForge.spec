@@ -10,9 +10,9 @@ hiddenimports = []
 datas += collect_data_files('gradio')
 datas += collect_data_files('gradio_client')
 
-# app
+# app resources
 datas += collect_data_files('app')
-datas += [('app/ui/js', 'app/ui/js'), ('app/ui/css', 'app/ui/css'), ('images/icons', 'images/icons')]
+datas += [('app/ui/js', 'app/ui/js'), ('app/ui/css', 'app/ui/css'), ('resources', 'resources')]
 
 # safehttpx
 safehttpx_datas, safehttpx_binaries, safehttpx_hiddenimports = collect_all('safehttpx')
@@ -37,12 +37,15 @@ a = Analysis(
     binaries=binaries,          
     datas=datas,
     hiddenimports=hiddenimports,
-    hookspath=['hooks'],
+    hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],
     noarchive=False,
     optimize=0,
+    module_collection_mode={
+        'gradio': 'py', # prevent the Gradio package from being compiled into .pyc
+    }
 )
 pyz = PYZ(a.pure)
 
@@ -52,7 +55,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='SentenceForge',
-    debug=True,
+    debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
@@ -62,7 +65,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=os.path.join(spec_dir, 'images/icons', 'icon-64.ico')
+    icon=os.path.join(spec_dir, 'resources/icons', 'icon-64.ico')
 )
 coll = COLLECT(
     exe,

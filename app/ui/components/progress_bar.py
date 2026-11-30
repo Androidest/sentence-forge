@@ -3,7 +3,7 @@ import gradio as gr
 HTML_TEMPLATE = """
 <div class="progress-bar-track_0">
 <div class="progress-bar-fill_0"
-        style="width: calc(${value} * 100%) !important;"></div>
+    style="width: calc(${value} * 100%) !important;"></div>
 </div>
 """
 
@@ -29,7 +29,7 @@ CSS_TEMPLATE = """
 }}
 """
 
-class ProgressBar(gr.HTML):
+class ProgressBar:
 
     def __init__(self, 
         value: float = 0,
@@ -38,7 +38,7 @@ class ProgressBar(gr.HTML):
         bar_color: str = "#a2deca",
         **kwargs
     ):
-        super().__init__(
+        self.gr_comp = gr.HTML(
             value=value,
             html_template=HTML_TEMPLATE,
             css_template = CSS_TEMPLATE.format(

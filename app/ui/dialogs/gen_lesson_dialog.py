@@ -175,7 +175,7 @@ class GenLessonDialog:
                         ],
                         outputs=[
                             state_lesson.metas,
-                            progress_bar,
+                            progress_bar.gr_comp,
                             self.msg, 
                             self.panel,
                             self.cancel_btn,

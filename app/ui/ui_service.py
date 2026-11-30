@@ -10,7 +10,7 @@ from app.ui.dialogs.gen_lesson_dialog import GenLessonDialog
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
 from app.utils.paths import PATH_CSS, PATH_JS, PATH_DATA, PATH_AUDIO, PATH_ICONS
 
-class UIMain:
+class UIService:
 
     def __init__(self):
         # main body
@@ -119,7 +119,10 @@ class UIMain:
             # print(external_js)
 
         # lauch
-        self.body.launch(
+        self.body.queue(
+            max_size=20,                 
+            default_concurrency_limit=1,
+        ).launch(
             server_name=url, 
             server_port=port, 
             inbrowser=inbrowser,
@@ -143,3 +146,9 @@ class UIMain:
         if cur_model != -1 and len(configs) > cur_model:
             model_name = configs[cur_model].alias
         return gr.update(value=model_name)
+
+    def close(self):
+        self.body.close()
+
+    def get_local_url(self):
+        return self.body.local_url

@@ -9,7 +9,7 @@ class DesktopApp:
             "Sentence Forge",
             html=self.load_splash_hmtl(),
             width=1200, height=800,
-            text_select=False,
+            text_select=True,
         )
     
         webview.start(

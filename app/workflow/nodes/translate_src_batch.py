@@ -64,7 +64,7 @@ def fanout_translation(
 ) -> list[Send]:
     
     """
-    To fan-out the 'translate_src_batch' node into namy parallel nodes to proccess all the batches.
+    To fan-out the 'translate_src_batch' node into namy parallel nodes to process all the batches.
     """
 
     request = state["request"]

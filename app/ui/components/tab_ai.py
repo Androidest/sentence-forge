@@ -1,6 +1,7 @@
 import gradio as gr
 import time
 from typing import Generic, TypeVar
+from functools import partial
 
 from app.workflow._core_.ai_config import AIConfig 
 from app.workflow._core_.llm_config import LLMConfig 
@@ -48,7 +49,6 @@ class Tab_AI:
         manager_type: str,
     ):
         self.state_managers[manager_type] = state_manager
-        s_manager_type = gr.State(manager_type)
 
         # list of ai config
         @gr.render(inputs=[state_manager.configs, state_manager.cur_model])
@@ -58,7 +58,6 @@ class Tab_AI:
 
             # render all the llm config items
             for idx, item in enumerate(items):
-                s_idx = gr.State(idx)
                 is_selected = idx == cur_model
 
                 # item card for each llm config
@@ -68,8 +67,8 @@ class Tab_AI:
                     # invisible button to trigger click event for the entire item card
                     row_click = gr.Button("", elem_classes=["ai-slot-click-button"])
                     row_click.click(
-                        self.on_click_item,
-                        inputs=[s_idx, state_manager.configs, state_manager.cur_model, s_manager_type],
+                        partial(self.on_click_item, idx, manager_type),
+                        inputs=[state_manager.configs, state_manager.cur_model],
                         outputs=[state_manager.cur_model, state_manager.configs],
                     )
 
@@ -117,8 +116,8 @@ class Tab_AI:
                                     # if the config type is a subtype, the subtype should change when the model_provider changes.
                                     if is_subtype and field == "model_provider":
                                         input.change(
-                                            self.on_change_model_provider,
-                                            inputs=[s_idx, state_manager.configs, input],
+                                            partial(self.on_change_model_provider, idx),
+                                            inputs=[state_manager.configs, input],
                                             outputs=[state_manager.configs],
                                         )
 
@@ -130,22 +129,22 @@ class Tab_AI:
                             if item.editing:
                                 confirm_btn = gr.Button("✅", elem_classes="ai-confirm-editing", elem_id="ai-small-btn")
                                 confirm_btn.click(
-                                    self.on_confirm_edit, 
-                                    inputs=[s_idx, state_manager.configs, s_manager_type, *form_fields],
+                                    partial(self.on_confirm_edit, idx, manager_type),
+                                    inputs=[state_manager.configs, *form_fields],
                                     outputs=[state_manager.configs, error_com]
                                 )
 
                                 del_btn = gr.Button("↩", variant="secondary", elem_id="ai-small-btn")
                                 del_btn.click(
-                                    self.on_cancel_edit, 
-                                    inputs=[s_idx, state_manager.configs], 
+                                    partial(self.on_cancel_edit, idx),
+                                    inputs=[state_manager.configs], 
                                     outputs=[state_manager.configs],
                                 ) 
                             else:
                                 edit_btn = gr.Button("✏️", variant="secondary", elem_id="ai-small-btn")
                                 edit_btn.click(
-                                    self.on_click_edit, 
-                                    inputs=[s_idx, state_manager.configs], 
+                                    partial(self.on_click_edit, idx),
+                                    inputs=[state_manager.configs], 
                                     outputs=[state_manager.configs]
                                 )
 
@@ -159,8 +158,8 @@ class Tab_AI:
                                         cancel_text="Cancel",
                                         danger=True,
 
-                                        confirm_fn=self.on_delete,
-                                        confirm_inputs=[s_idx, state_manager.configs, s_manager_type, state_manager.cur_model],
+                                        confirm_fn=partial(self.on_delete, idx, manager_type),
+                                        confirm_inputs=[state_manager.configs, state_manager.cur_model],
                                         confirm_outputs=[state_manager.configs, state_manager.cur_model],
                                     )
 
@@ -171,8 +170,8 @@ class Tab_AI:
         # the last item is the add button
         add_btn = gr.Button("➕ Add", variant="secondary") 
         add_btn.click(
-            self.on_add, 
-            inputs=[state_manager.configs, s_manager_type], 
+            partial(self.on_add, manager_type), 
+            inputs=[state_manager.configs], 
             outputs=[state_manager.configs],
         )
 
@@ -219,8 +218,8 @@ class Tab_AI:
     def on_confirm_edit(
         self, 
         index: int, 
-        old_items: list[AIConfig],
         manager_type: str,
+        old_items: list[AIConfig],
         *form_field_inputs,
     ) -> list[AIConfig]:
 
@@ -282,8 +281,8 @@ class Tab_AI:
     def on_delete(
         self, 
         i: int, 
-        old_items: list[AIConfig],
         manager_type: str,
+        old_items: list[AIConfig],
         cur_model: int,
     ) -> list[AIConfig]:
         
@@ -299,8 +298,8 @@ class Tab_AI:
 
     def on_add(
         self, 
-        old_items: list[AIConfig],
         manager_type: str,
+        old_items: list[AIConfig],
     ) -> list[AIConfig]:
 
         manager = self.state_managers[manager_type]
@@ -326,9 +325,9 @@ class Tab_AI:
     def on_click_item(
         self, 
         i: int, 
+        manager_type: str,
         old_items: list[AIConfig], 
         old_cur_model: int,
-        manager_type: str,
     ) -> tuple[int, list[AIConfig]]:
         
         if old_items[i].editing:

@@ -62,6 +62,7 @@ class LessonTitleBar:
                 self.c_name,
                 self.c_learning,
                 self.c_difficulty,
+                self.c_favourite,
                 self.rename_btn,
                 self.del_btn,
             ],
@@ -145,6 +146,7 @@ class LessonTitleBar:
             gr.update(value=cur_meta.name, elem_id="fav-title" if is_FAV_LESSON else ""), # c_name
             gr.update(value=f"Learning: {cur_meta.gen_params.source_language}", visible=not is_FAV_LESSON), # c_learning
             gr.update(value=f"Difficulty: {cur_meta.gen_params.difficulty}", visible=not is_FAV_LESSON), # c_difficulty
+            gr.update(visible=not is_FAV_LESSON), # c_favourite
             gr.update(visible=not is_FAV_LESSON), # rename_btn
             gr.update(visible=not is_FAV_LESSON), # del_btn
         )

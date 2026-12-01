@@ -46,7 +46,8 @@ class ProgressBarLesson:
     ) -> dict:
 
         # update page_percent only
-        self.page_percent = max((cur_meta.progress_idx + 1) / cur_meta.total * 100, 0)
+        total = cur_meta.total if cur_meta.total > 0 else -1
+        self.page_percent = max((cur_meta.progress_idx + 1) / total * 100, 0)
         return { 
             "correct_percent": self.correct_percent, 
             "page_percent": self.page_percent,
@@ -58,7 +59,8 @@ class ProgressBarLesson:
     ) -> dict:
 
         # update correct_percent only
-        self.correct_percent = max(cur_meta.correct_count / cur_meta.total * 100, 0)
+        total = cur_meta.total if cur_meta.total > 0 else -1
+        self.correct_percent = max(cur_meta.correct_count / total * 100, 0)
         return { 
             "correct_percent": self.correct_percent, 
             "page_percent": self.page_percent,

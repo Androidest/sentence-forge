@@ -34,30 +34,29 @@ class Tab_Lesson_Chosen:
         ProgressBarLesson(state_lesson)
         LessonTitleBar(state_lesson, confirm_dialog)
 
-        @gr.render(inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
-        def render_lesson_content(meta: Meta, sheet: Sheet):
-            if not sheet:
-                return 
+        # empty content
+        with gr.Column(visible=False, scale=0) as self.empty_content:
+            with gr.Column(elem_classes=["empty-lesson-wrapper"]):
+                gr.Markdown(f"-- There's nothing here yet. --", elem_classes=["empty-lesson"], scale=0, min_width=10)
 
-            progress_idx = meta.progress_idx
-            is_passed = state_lesson.is_phrase_passed(meta, progress_idx)
-            is_favourite = state_lesson.is_phrase_favourite(meta, progress_idx)
-            s_progress_idx = gr.State(progress_idx)
-            is_FAV_LESSON = meta.name == FAV_LESSON
-
-            if progress_idx >= len(sheet):
-                progress_idx = len(sheet)-1
-            if progress_idx < 0:
-                progress_idx = 0
-
-            if len(sheet) == 0:
-                with gr.Row():
-                    with gr.Column(elem_classes=["empty-lesson-wrapper"]):
-                        gr.Markdown(f"-- There's nothing here yet. --", elem_classes=["empty-lesson"], scale=0, min_width=10)
-                return
-
-            inputs = []
-            with gr.Row():
+        # lesson content
+        with gr.Column(visible=False, scale=0) as self.lesson_content:
+            @gr.render(inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
+            def render_lesson_content(meta: Meta, sheet: Sheet):
+                if not sheet:
+                    return 
+                progress_idx = meta.progress_idx
+                is_passed = state_lesson.is_phrase_passed(meta, progress_idx)
+                is_favourite = state_lesson.is_phrase_favourite(meta, progress_idx)
+                s_progress_idx = gr.State(progress_idx)
+                is_FAV_LESSON = meta.name == FAV_LESSON
+    
+                if progress_idx >= len(sheet):
+                    progress_idx = len(sheet)-1
+                if progress_idx < 0:
+                    progress_idx = 0
+                    
+                inputs = []
                 with gr.Column(elem_classes=["lesson-content"]):
                     src = sheet[progress_idx, "SRC"]
                     display_lang_1 = sheet[progress_idx, "DIS_1"]
@@ -109,134 +108,155 @@ class Tab_Lesson_Chosen:
 
                         gr.HTML(f"", elem_classes=["script"], js_on_load=f'window.updateTextboxes({all})')
 
-            with gr.Row(min_height=10, elem_classes=["tip-bar"]):
-                with gr.Column(scale=0, min_width=100):
-                    gr.HTML(f"<div class='tip-bubble tip-incorrect'>incorrect</div>")
-                with gr.Column(scale=0, min_width=100):
-                    gr.HTML(f"<div class='tip-bubble tip-case-issue'>case issue</div>")
-                with gr.Column(scale=0, min_width=100):
-                    gr.HTML(f"<div class='tip-bubble tip-partially'>partially</div>")
-                with gr.Column(scale=0, min_width=100):
-                    gr.HTML(f"<div class='tip-bubble tip-correct'>correct</div>")
+                with gr.Row(min_height=10, elem_classes=["tip-bar"]):
+                    with gr.Column(scale=0, min_width=100):
+                        gr.HTML(f"<div class='tip-bubble tip-incorrect'>incorrect</div>")
+                    with gr.Column(scale=0, min_width=100):
+                        gr.HTML(f"<div class='tip-bubble tip-case-issue'>case issue</div>")
+                    with gr.Column(scale=0, min_width=100):
+                        gr.HTML(f"<div class='tip-bubble tip-partially'>partially</div>")
+                    with gr.Column(scale=0, min_width=100):
+                        gr.HTML(f"<div class='tip-bubble tip-correct'>correct</div>")
 
-            msg = gr.Markdown(PASSED_MSG if is_passed else "", scale=0, elem_id="tip-msg")
-            gr.Markdown(src, scale=0, elem_id="tip-src", visible=is_passed)
+                msg = gr.Markdown(PASSED_MSG if is_passed else "", scale=0, elem_id="tip-msg")
+                gr.Markdown(src, scale=0, elem_id="tip-src", visible=is_passed)
 
-            with gr.Row(min_height=10, elem_classes=["button-bar"]):
-                if not is_FAV_LESSON:
-                    with gr.Column(scale=0, min_width=50):
-                        info_btn = gr.Button("🛈︎")
-                        lesson_gen_info_dialog.attach(info_btn)
-                with gr.Column(scale=0, min_width=50):
-                    btn = gr.Button("↺")
-                    btn.click(self.on_click_restart, inputs=[state_lesson.cur_meta], outputs=[*self.state_lesson.meta_subs_outputs()])
-                with gr.Column(scale=0, min_width=100):
-                    prev_btn = gr.Button("◀", interactive=progress_idx > 0)
-                with gr.Column(scale=0, min_width=120):
-                    submit_btn = gr.Button("⏏ submit", elem_classes=["submit-button"])
-                with gr.Column(scale=0, min_width=100):
-                    next_btn = gr.Button("▶", interactive=progress_idx < len(sheet)-1)
-                with gr.Column(scale=0, min_width=50):
+                with gr.Row(min_height=10, elem_classes=["button-bar"]):
                     if not is_FAV_LESSON:
-                        btn = gr.Button("★", elem_classes="favourite-on" if is_favourite else "favourite-off")
-                        btn.click(
-                            self.on_click_favourite_origin, 
-                            inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, self.state_lesson.pending_uppdate_meta], 
-                            outputs=[*state_lesson.meta_subs_outputs(), self.state_lesson.pending_uppdate_meta]
-                        )
-                    else:
-                        btn = gr.Button("★", elem_classes="favourite-on")
-                        confirm_dialog.attach(
-                            trigger=btn,
-                            on_click_fn=lambda : ConfirmDialogData(
-                                message="Are you sure you want to remove this from <br><span>'Favourite'?</span>",
-                                confirm_text="Sure",
-                                cancel_text="Cancel",
-                                danger=True,
-                                confirm_fn=self.on_delete_favourite, 
-                                confirm_inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
-                                confirm_outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet, s_progress_idx]
-                            ),
-                        )
+                        with gr.Column(scale=0, min_width=50):
+                            info_btn = gr.Button("🛈︎")
+                            lesson_gen_info_dialog.attach(info_btn)
+                    with gr.Column(scale=0, min_width=50):
+                        btn = gr.Button("↺")
+                        btn.click(self.on_click_restart, inputs=[state_lesson.cur_meta], outputs=[*self.state_lesson.meta_subs_outputs()])
+                    with gr.Column(scale=0, min_width=100):
+                        prev_btn = gr.Button("◀", interactive=progress_idx > 0)
+                    with gr.Column(scale=0, min_width=120):
+                        submit_btn = gr.Button("⏏ submit", elem_classes=["submit-button"])
+                    with gr.Column(scale=0, min_width=100):
+                        next_btn = gr.Button("▶", interactive=progress_idx < len(sheet)-1)
+                    with gr.Column(scale=0, min_width=50):
+                        if not is_FAV_LESSON:
+                            btn = gr.Button("★", elem_classes="favourite-on" if is_favourite else "favourite-off")
+                            btn.click(
+                                self.on_click_favourite_origin, 
+                                inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, self.state_lesson.pending_uppdate_meta], 
+                                outputs=[*state_lesson.meta_subs_outputs(), self.state_lesson.pending_uppdate_meta]
+                            )
+                        else:
+                            btn = gr.Button("★", elem_classes="favourite-on")
+                            confirm_dialog.attach(
+                                trigger=btn,
+                                on_click_fn=lambda : ConfirmDialogData(
+                                    message="Are you sure you want to remove this from <br><span>'Favourite'?</span>",
+                                    confirm_text="Sure",
+                                    cancel_text="Cancel",
+                                    danger=True,
+                                    confirm_fn=self.on_delete_favourite, 
+                                    confirm_inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
+                                    confirm_outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet, s_progress_idx]
+                                ),
+                            )
 
-                with gr.Column(scale=0, min_width=50):
-                    hint = gr.Button("💡")
+                    with gr.Column(scale=0, min_width=50):
+                        hint = gr.Button("💡")
 
-            with gr.Row(min_height=10, elem_classes=["button-bar"]):
-                with gr.Column(scale=0, min_width=150):
-                    speak = gr.Button("🕪 read", visible=is_passed)
-                with gr.Column(scale=0, min_width=150):
-                    regenerate_speak = gr.Button("🕪 re-generate", visible=is_passed, interactive=False)
+                with gr.Row(min_height=10, elem_classes=["button-bar"]):
+                    with gr.Column(scale=0, min_width=150):
+                        speak = gr.Button("🕪 read", visible=is_passed)
+                    with gr.Column(scale=0, min_width=150):
+                        regenerate_speak = gr.Button("🕪 re-generate", visible=is_passed, interactive=False)
 
-            audio_out = gr.Audio(
-                label="", 
-                interactive=False, 
-                autoplay=True, 
-                show_label=False, 
-                container=False,
-                editable=False,
-                buttons=[],
-            )
+                audio_out = gr.Audio(
+                    label="", 
+                    interactive=False, 
+                    autoplay=True, 
+                    show_label=False, 
+                    container=False,
+                    editable=False,
+                    buttons=[],
+                )
 
-            s_words = gr.State(words)
+                s_words = gr.State(words)
 
-            # hint
-            hint.click(
-                self.on_click_hint,
-                inputs=[s_words, *inputs],
-                outputs=[hint, *inputs],
-                show_progress="hidden",
-            )
+                # hint
+                hint.click(
+                    self.on_click_hint,
+                    inputs=[s_words, *inputs],
+                    outputs=[hint, *inputs],
+                    show_progress="hidden",
+                )
 
-            # speak
-            speak.click(
-                self.on_click_speak,
-                inputs=[gr.State(src), state_tts.configs, state_tts.cur_model, gr.State(False)],
-                outputs=[audio_out, speak, regenerate_speak],
-                show_progress="hidden",
-            )
+                # speak
+                speak.click(
+                    self.on_click_speak,
+                    inputs=[gr.State(src), state_tts.configs, state_tts.cur_model, gr.State(False)],
+                    outputs=[audio_out, speak, regenerate_speak],
+                    show_progress="hidden",
+                )
 
-            regenerate_speak.click(
-                self.on_click_speak,
-                inputs=[gr.State(src), state_tts.configs, state_tts.cur_model, gr.State(True)],
-                outputs=[audio_out, speak, regenerate_speak],
-                show_progress="hidden",
-            )
+                regenerate_speak.click(
+                    self.on_click_speak,
+                    inputs=[gr.State(src), state_tts.configs, state_tts.cur_model, gr.State(True)],
+                    outputs=[audio_out, speak, regenerate_speak],
+                    show_progress="hidden",
+                )
 
-            audio_out.pause(
-                self.on_audio_pause,
-                outputs=[audio_out, speak, regenerate_speak],
-                show_progress="hidden",
-            )
+                audio_out.pause(
+                    self.on_audio_pause,
+                    outputs=[audio_out, speak, regenerate_speak],
+                    show_progress="hidden",
+                )
 
-            # prev and next
-            prev_btn.click(
-                self.on_click_prev, 
-                inputs=[state_lesson.cur_meta, s_progress_idx], 
-                outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
-                show_progress="hidden",
-            )
-            next_btn.click(
-                self.on_click_next, 
-                inputs=[state_lesson.cur_meta, s_progress_idx], 
-                outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
-                show_progress="hidden",
-            )
-            
-            # submit events
-            for input in inputs:
-                input.submit(
+                # prev and next
+                prev_btn.click(
+                    self.on_click_prev, 
+                    inputs=[state_lesson.cur_meta, s_progress_idx], 
+                    outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
+                    show_progress="hidden",
+                )
+                next_btn.click(
+                    self.on_click_next, 
+                    inputs=[state_lesson.cur_meta, s_progress_idx], 
+                    outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
+                    show_progress="hidden",
+                )
+                
+                # submit events
+                for input in inputs:
+                    input.submit(
+                        self.on_click_submit, 
+                        inputs=[state_lesson.cur_meta, s_progress_idx, msg, s_words, *inputs], 
+                        outputs=[msg, *state_lesson.meta_subs_outputs(), audio_out, regenerate_speak]
+                    )
+                    
+                submit_btn.click(
                     self.on_click_submit, 
                     inputs=[state_lesson.cur_meta, s_progress_idx, msg, s_words, *inputs], 
                     outputs=[msg, *state_lesson.meta_subs_outputs(), audio_out, regenerate_speak]
                 )
-                
-            submit_btn.click(
-                self.on_click_submit, 
-                inputs=[state_lesson.cur_meta, s_progress_idx, msg, s_words, *inputs], 
-                outputs=[msg, *state_lesson.meta_subs_outputs(), audio_out, regenerate_speak]
-            )
-    
+
+        state_lesson.cur_sheet.change(
+            self.on_change_sheet,
+            inputs=[state_lesson.cur_sheet],
+            outputs=[
+                self.empty_content, 
+                self.lesson_content
+            ],
+            queue=False,
+            show_progress=False,
+        )
+
+    def on_change_sheet(
+        self,
+        sheet: Sheet,
+    ):
+        has_content = sheet != None and len(sheet) > 0
+        return (
+            gr.update(visible=not has_content),
+            gr.update(visible=has_content),
+        )
+
     def on_click_prev(self, meta: Meta, progress_idx: int):
         meta = self.state_lesson.save_meta(meta, progress_idx=progress_idx - 1)
         return *self.state_lesson.meta_subs_refresh(meta), None, gr.update(interactive=False)

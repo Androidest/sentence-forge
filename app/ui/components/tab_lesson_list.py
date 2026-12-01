@@ -79,23 +79,27 @@ class Tab_Lesson_List:
             item_btn = gr.Button("", elem_id="card-click-button")
             item_btn.click(
                 partial(self.on_choose_lesson, meta),
-                inputs=[],
+                inputs=[self.state_lesson.cur_meta],
                 outputs=[
-                    self.state_lesson.cur_meta,
+                    *self.state_lesson.meta_subs_outputs(),
                     self.state_lesson.cur_sheet,
                 ],
             )
 
     def on_choose_lesson(
         self, 
-        meta: Meta
+        meta: Meta,
+        cur_meta: Meta,
     ) -> tuple:
+
+        if cur_meta == meta:
+            return gr.skip()
         
         print(f"Choose lesson: {meta.name}")
         self.state_lesson.save_cache(
             cur_lesson = meta.name,
         )
         return (
-            meta, 
+            *self.state_lesson.meta_subs_refresh(meta), 
             self.state_lesson.load_sheet(meta.name),
         )

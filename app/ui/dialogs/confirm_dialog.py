@@ -1,106 +1,86 @@
 from typing import Callable
-from dataclasses import dataclass
+from pydantic import BaseModel, Field, ConfigDict
 import gradio as gr
+from functools import partial
 
-@dataclass
-class ConfirmDialogData:
-    textbox: str = None
-    message: str = ""
-    confirm_text: str = ""
-    cancel_text: str = ""
-    danger: bool = False
-
-    confirm_execute: Callable = None
-    confirm_inputs: list[gr.State] = None
-    confirm_outputs: list[gr.State] = None
-
-    cancel_execute: Callable = None
-    cancel_inputs: list[gr.State] = None
-    cancel_outputs: list[gr.State] = None
-
+class ConfirmDialogData(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    # display data
+    textbox: str|None = Field(default=None)
+    message: str = Field(default="Are you sure?")
+    confirm_text: str = Field(default="Confirm")
+    cancel_text: str = Field(default="Cancel")
+    danger: bool = Field(default=True)
+    # confirm button
+    confirm_fn: Callable|None = Field(default=None)
+    confirm_inputs: list[gr.State] = Field(default_factory=list)
+    confirm_outputs: list[gr.State] = Field(default_factory=list)
+    # cancel button
+    cancel_fn: Callable = Field(default=lambda: None)
+    cancel_inputs: list[gr.State] = Field(default_factory=list)
+    cancel_outputs: list[gr.State] = Field(default_factory=list)
 
 class ConfirmDialog:
     def __init__(self):
-        # data
-        self.data = gr.State(ConfirmDialogData())
+        self.data = gr.State(value=None)
 
         with gr.Group(visible=False, elem_classes=["dialog-overlay"]) as self.panel:
-
             with gr.Column(elem_classes=["dialog-panel"]):
+                self.msg = gr.Markdown(scale=0)
+                self.textbox = gr.Textbox(show_label=False, interactive=True, visible=False)
 
-                # dynamic display
-                @gr.render(inputs=[self.data])
-                def render_confirm_dialog(data: ConfirmDialogData):
+                with gr.Row():
+                    self.confirm_btn = gr.Button(
+                        scale=1,
+                        min_width=80,
+                        elem_classes=[
+                            "dialog-confirm-btn",
+                            "dialog-confirm-normal"
+                        ],
+                    )
+                    
+                    self.cancel_btn = gr.Button(
+                        scale=1,
+                        min_width=80,
+                        elem_classes=["dialog-cancel-btn"],
+                    )
 
-                    self.textbox = None
-                    if data.textbox != None:
-                        gr.Markdown(data.message, elem_classes=["dialog-message-tb"], scale=0)
-                        self.textbox = gr.Textbox(value=data.textbox, show_label=False, interactive=True)
-                    else:
-                        gr.Markdown(data.message, elem_classes=["dialog-message"], scale=0)
+            @gr.render(inputs=[self.data], show_progress="hidden")
+            def render(data: ConfirmDialogData):
+                if not data:
+                    return
 
-                    with gr.Row():
-                        self.confirm_btn = gr.Button(
-                            data.confirm_text, 
-                            scale=1,
-                            min_width=80,
-                            elem_classes=[
-                                "dialog-confirm-btn",
-                                "dialog-confirm-normal"
-                            ],
-                        )
-                        
-                        self.cancel_btn = gr.Button(
-                            data.cancel_text,
-                            scale=1,
-                            min_width=80,
-                            elem_classes=[
-                                "dialog-cancel-btn",
-                                "dialog-confirm-dark" if data.danger else "dialog-confirm-normal"
-                            ],
-                        )
-
-                        inputs = data.confirm_inputs
-                        if self.textbox:
-                            inputs += [self.textbox]
-
-                        self.confirm_btn.click(
-                            fn=data.confirm_execute,
-                            inputs=inputs,
-                            outputs=data.confirm_outputs,
-                        ).success(
-                            fn=lambda: gr.update(visible=False),
-                            inputs=None,
-                            outputs=[self.panel],
-                        )
-
-                        self.cancel_btn.click(
-                            fn=data.cancel_execute,
-                            inputs=data.cancel_inputs,
-                            outputs=data.cancel_outputs,
-                        ).success(
-                            fn=lambda: gr.update(visible=False),
-                            inputs=None,
-                            outputs=[self.panel],
-                        )
+                inputs = data.confirm_inputs
+                if data.textbox:
+                    inputs = [self.textbox] + inputs
+                
+                self.confirm_btn.click(
+                    fn=data.confirm_fn,
+                    inputs=inputs,
+                    outputs=data.confirm_outputs,
+                    show_progress="hidden",
+                ).success(
+                    fn=lambda: gr.update(visible=False),
+                    inputs=None,
+                    outputs=[self.panel],
+                )
+        
+                self.cancel_btn.click(
+                    fn=data.cancel_fn,
+                    inputs=data.cancel_inputs,
+                    outputs=data.cancel_outputs,
+                    show_progress="hidden",
+                ).success(
+                    fn=lambda: gr.update(visible=False),
+                    inputs=None,
+                    outputs=[self.panel],
+                )
 
     def attach(
             self, 
             trigger: gr.Button, 
-            # display data
-            textbox: str = None,
-            message: str = "Are you sure?",
-            confirm_text: str = "Confirm",
-            cancel_text: str = "Cancel",
-            danger: bool = True,
-            # confirm button
-            confirm_fn: Callable = None,
-            confirm_inputs: list[gr.State] = [],
-            confirm_outputs: list[gr.State] = [],
-            # cancel button
-            cancel_fn: Callable = lambda: None,
-            cancel_inputs: list[gr.State] = None,
-            cancel_outputs: list[gr.State] = None,
+            on_click_fn: Callable[..., ConfirmDialogData],
+            inputs=[],
         ):
 
         """
@@ -111,31 +91,51 @@ class ConfirmDialog:
 
         trigger: 
             the trigger button that will display the confirm dialog.
+        on_click_fn:
+            Will be called after the trigger button is clicked
+            params: 
+                Depends on the given `inputs` list.
+            return:
+                Should return a ConfirmDialogData object.
+        inputs:
+            List of gradio.components to use as inputs. If the function takes no inputs, this should be an empty list.
         """
-
         trigger.click(
-            fn=lambda: (
-                ConfirmDialogData(
-                    # display data
-                    textbox=textbox,
-                    message=message, 
-                    confirm_text=confirm_text,
-                    cancel_text=cancel_text,
-                    danger=danger,  
-                    # confirm button
-                    confirm_execute=confirm_fn,
-                    confirm_inputs=confirm_inputs,
-                    confirm_outputs=confirm_outputs,
-                    # cancel button
-                    cancel_execute=cancel_fn,
-                    cancel_inputs=cancel_inputs,
-                    cancel_outputs=cancel_outputs,
-                ), 
-                gr.update(visible=True)
-            ),
-            inputs=None,
-            outputs=[
-                self.data, 
-                self.panel
-            ]
+            fn=partial(self.on_active, on_click_fn),
+            inputs=inputs,
+            outputs=self.on_active_outputs(),
+            show_progress="hidden",
+        )
+
+    def on_active(
+        self, 
+        on_click_fn: Callable[..., ConfirmDialogData],
+        *args,
+    ) -> ConfirmDialogData:
+        """
+        Triggers when the trigger button is clicked.
+        The given `on_click_fn` will generate a ConfirmDialogData object.
+        Then, this data will be used to update the rendering of the dialog.
+        """
+        data = on_click_fn(*args)
+        return (
+            data,
+            gr.update(visible=True),
+            gr.update(value=data.textbox, visible=data.textbox != None),
+            gr.update(value=data.message, elem_classes=["dialog-message-tb" if data.textbox else "dialog-message" ]),
+            gr.update(value=data.confirm_text),
+            gr.update(value=data.cancel_text, elem_id="dialog-confirm-dark" if data.danger else "dialog-confirm-normal")
+        )
+
+    def on_active_outputs(self):
+        """
+        Returns the components pending for the updates returnd by `on_active`
+        """
+        return (
+            self.data,
+            self.panel,
+            self.textbox,
+            self.msg,
+            self.confirm_btn,
+            self.cancel_btn,
         )

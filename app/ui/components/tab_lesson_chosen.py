@@ -2,7 +2,7 @@ import gradio as gr
 import random
 import asyncio
 
-from app.ui.dialogs.confirm_dialog import ConfirmDialog
+from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
 from app.ui.models.cache import Cache
 from app.ui.models.meta import Meta
@@ -12,6 +12,8 @@ from app.utils.sheet import Sheet
 from app.workflow._core_.tts_config import TTSConfig
 from app.utils.paths import PATH_AUDIO
 from app.utils.tools import to_safe_filename
+from app.ui.components.progress_bar_lesson import ProgressBarLesson
+from app.ui.components.lesson_title_bar import LessonTitleBar
 
 ERROR_TEMPLATE = "<span style='color: #e39696; font-size: 18px;'>{msg}</span>"
 CORRECT_TEMPLATE = "<span style='color: #6ce38a; font-size: 35px;'>{msg}</span>"
@@ -29,15 +31,15 @@ class Tab_Lesson_Chosen:
         self.state_lesson = state_lesson
         self.state_tts = state_tts
 
+        ProgressBarLesson(state_lesson)
+        LessonTitleBar(state_lesson, confirm_dialog)
+
         @gr.render(inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
         def render_lesson_content(meta: Meta, sheet: Sheet):
             if not sheet:
                 return 
 
-            total = max(meta.total, 1)
             progress_idx = meta.progress_idx
-            correct_percent = max(meta.correct_count / total * 100, 0)
-            page_percent = max((meta.progress_idx + 1) / total * 100, 0)
             is_passed = state_lesson.is_phrase_passed(meta, progress_idx)
             is_favourite = state_lesson.is_phrase_favourite(meta, progress_idx)
             s_progress_idx = gr.State(progress_idx)
@@ -47,50 +49,6 @@ class Tab_Lesson_Chosen:
                 progress_idx = len(sheet)-1
             if progress_idx < 0:
                 progress_idx = 0
-
-            with gr.Row(elem_classes=["progress-bar-track"]):
-                gr.HTML(f'''
-                <div class="progress-bar-fill" style="width: {correct_percent}% !important;"></div>
-                <div class="progress-bar-fill-2" style="width: {page_percent}% !important;"></div>
-                ''')
-
-            with gr.Row(elem_classes=["lesson-title-bar"]):
-                exit_btn = gr.Button("↩", variant="secondary", size="sm", elem_classes=["exit-button"], scale=0)
-                exit_btn.click(
-                    self.on_exit_lesson, 
-                    inputs=[state_lesson.metas, state_lesson.cur_meta, state_lesson.pending_uppdate_meta], 
-                    outputs=[state_lesson.metas, state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta]
-                )
-
-                if is_FAV_LESSON:
-                    rename = None # the `Favourite` lesson doesn't support renaming.
-                    gr.Markdown(f"{meta.name}", scale=1, elem_classes=["lesson-title", "fav-title" ])
-                else:
-                    with gr.Column(scale=0, min_width=40):
-                        rename = gr.Button("✏️", elem_id="rename-btn")
-                    
-                    gr.Markdown(f"{meta.name}", scale=1, elem_classes=["lesson-title"])
-                    gr.Textbox(f"Learning: {meta.gen_params.source_language}", scale=0, elem_classes=["lesson-meta"], max_lines=1, container=False)
-                    gr.Textbox(f"Difficulty: {meta.gen_params.difficulty}", scale=0, elem_classes=["lesson-meta"], max_lines=1, container=False)
-                
-                gr.Textbox(f"Page: {progress_idx+1}", scale=0, elem_classes=["lesson-meta"], max_lines=1, container=False)
-                gr.Textbox(f"⫶☰ Passed: {meta.correct_count} / {meta.total}", scale=0, elem_classes=["lesson-meta"], max_lines=1, container=False)
-                gr.Textbox(f"★ Favourite: {meta.favourite_count}", scale=0, elem_classes=["lesson-meta"], max_lines=1, container=False)
-
-                if not is_FAV_LESSON:
-                    btn = gr.Button("⛔", scale=0, elem_classes=["lesson-delete-btn"])
-                    confirm_dialog.attach(
-                            trigger=btn, 
-                            
-                            message=f"Are you sure you want to delete <br>\"<span>{meta.name}</span>\" ? <br>This action cannot be undone!",
-                            confirm_text="Delete",
-                            cancel_text="Cancel",
-                            danger=True,
-
-                            confirm_fn=self.on_delete_lesson, 
-                            confirm_inputs=[state_lesson.metas, state_lesson.cur_meta, state_lesson.pending_uppdate_meta],
-                            confirm_outputs=[state_lesson.metas, state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
-                        )
 
             if len(sheet) == 0:
                 with gr.Row():
@@ -171,7 +129,7 @@ class Tab_Lesson_Chosen:
                         lesson_gen_info_dialog.attach(info_btn)
                 with gr.Column(scale=0, min_width=50):
                     btn = gr.Button("↺")
-                    btn.click(self.on_click_restart, inputs=[state_lesson.cur_meta], outputs=[state_lesson.cur_meta])
+                    btn.click(self.on_click_restart, inputs=[state_lesson.cur_meta], outputs=[*self.state_lesson.meta_subs_outputs()])
                 with gr.Column(scale=0, min_width=100):
                     prev_btn = gr.Button("◀", interactive=progress_idx > 0)
                 with gr.Column(scale=0, min_width=120):
@@ -184,21 +142,21 @@ class Tab_Lesson_Chosen:
                         btn.click(
                             self.on_click_favourite_origin, 
                             inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, self.state_lesson.pending_uppdate_meta], 
-                            outputs=[state_lesson.cur_meta, self.state_lesson.pending_uppdate_meta]
+                            outputs=[*state_lesson.meta_subs_outputs(), self.state_lesson.pending_uppdate_meta]
                         )
                     else:
                         btn = gr.Button("★", elem_classes="favourite-on")
                         confirm_dialog.attach(
                             trigger=btn,
-
-                            message="Are you sure you want to remove this from <br><span>'Favourite'?</span>",
-                            confirm_text="Sure",
-                            cancel_text="Cancel",
-                            danger=True,
-
-                            confirm_fn=self.on_delete_favourite, 
-                            confirm_inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
-                            confirm_outputs=[state_lesson.cur_meta, state_lesson.pending_uppdate_meta, state_lesson.cur_sheet, s_progress_idx]
+                            on_click_fn=lambda : ConfirmDialogData(
+                                message="Are you sure you want to remove this from <br><span>'Favourite'?</span>",
+                                confirm_text="Sure",
+                                cancel_text="Cancel",
+                                danger=True,
+                                confirm_fn=self.on_delete_favourite, 
+                                confirm_inputs=[state_lesson.cur_meta, s_progress_idx, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
+                                confirm_outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet, s_progress_idx]
+                            ),
                         )
 
                 with gr.Column(scale=0, min_width=50):
@@ -221,22 +179,6 @@ class Tab_Lesson_Chosen:
             )
 
             s_words = gr.State(words)
-
-            if rename:
-                confirm_dialog.attach(
-                    trigger=rename,
-
-                    textbox=meta.name,
-                    
-                    message=f"Rename current lesson",
-                    confirm_text="Confirm",
-                    cancel_text="Cancel",
-                    danger=True,
-
-                    confirm_fn=self.on_rename_lesson, 
-                    confirm_inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.metas],
-                    confirm_outputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.metas], 
-                )
 
             # hint
             hint.click(
@@ -271,14 +213,14 @@ class Tab_Lesson_Chosen:
             prev_btn.click(
                 self.on_click_prev, 
                 inputs=[state_lesson.cur_meta, s_progress_idx], 
-                outputs=[state_lesson.cur_meta, audio_out, regenerate_speak],
-                show_progress=False,
+                outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
+                show_progress="hidden",
             )
             next_btn.click(
                 self.on_click_next, 
                 inputs=[state_lesson.cur_meta, s_progress_idx], 
-                outputs=[state_lesson.cur_meta, audio_out, regenerate_speak],
-                show_progress=False,
+                outputs=[*state_lesson.meta_subs_outputs(), audio_out, regenerate_speak],
+                show_progress="hidden",
             )
             
             # submit events
@@ -286,101 +228,22 @@ class Tab_Lesson_Chosen:
                 input.submit(
                     self.on_click_submit, 
                     inputs=[state_lesson.cur_meta, s_progress_idx, msg, s_words, *inputs], 
-                    outputs=[msg, state_lesson.cur_meta, audio_out, regenerate_speak]
+                    outputs=[msg, *state_lesson.meta_subs_outputs(), audio_out, regenerate_speak]
                 )
                 
             submit_btn.click(
                 self.on_click_submit, 
                 inputs=[state_lesson.cur_meta, s_progress_idx, msg, s_words, *inputs], 
-                outputs=[msg, state_lesson.cur_meta, audio_out, regenerate_speak]
+                outputs=[msg, *state_lesson.meta_subs_outputs(), audio_out, regenerate_speak]
             )
-
-    def on_exit_lesson(
-        self, 
-        metas: dict, 
-        meta: Meta, 
-        pending_update_meta:tuple
-    ) -> tuple:
-        
-        # refresh lessons list with the updated meta
-        new_metas = metas.copy() 
-        new_metas[meta.name] = meta
-
-        # update all the pending meta that are changed by setting Favourites
-        if len(pending_update_meta) > 0:
-            for name in pending_update_meta:
-                new_metas[name] = self.state_lesson.load_meta(name)
-
-        # reset current lesson to empty, back to the lessons list
-        self.state_lesson.save_cache(
-            cur_lesson=""
-        )
-        
-        return (
-            new_metas, # metas
-            None, # cur_meta
-            None, # cur_sheet
-            (), # pending_update_meta
-        )
-
-    def on_rename_lesson(
-        self, 
-        meta: Meta,
-        sheet: Sheet,
-        metas: dict[str, Meta],
-        new_name: str,
-    ) -> tuple:
-
-        old_name = meta.name
-        self.state_lesson.rename_sheet(sheet, new_name)
-        new_meta = self.state_lesson.rename_meta(meta, new_name)
-
-        new_metas = {
-            k: v
-            for k, v in metas.items()
-            if k != old_name
-        }
-        new_metas[new_meta.name] = new_meta
-
-        gr.Info(f"Renamed Lesson `{old_name}` to `{new_name}`")
-        return new_meta, sheet, new_metas
-    
-    def on_delete_lesson(
-        self, 
-        metas: dict, 
-        meta: Meta, 
-        pending_update_meta:tuple
-    ) -> tuple:
-
-        lesson_name = meta.name
-
-        # perform exit
-        new_metas, meta, sheet, pending_update_meta = self.on_exit_lesson(
-            metas=metas,
-            meta=meta,
-            pending_update_meta=pending_update_meta,
-        )
-
-        # delete
-        del new_metas[lesson_name]
-        self.state_lesson.delete_sheet(lesson_name)
-        self.state_lesson.delete_meta(lesson_name)
-        gr.Info(f"⛔ Lesson {lesson_name} deleted successfully! ⛔")
-
-        return (
-            new_metas,  # metas
-            meta,  # cur_meta
-            sheet,  # cur_sheet
-            pending_update_meta, # pending_update_meta
-        )
     
     def on_click_prev(self, meta: Meta, progress_idx: int):
         meta = self.state_lesson.save_meta(meta, progress_idx=progress_idx - 1)
-        return meta, None, gr.update(interactive=False)
+        return *self.state_lesson.meta_subs_refresh(meta), None, gr.update(interactive=False)
 
     def on_click_next(self, meta: Meta, progress_idx: int):
         meta = self.state_lesson.save_meta(meta, progress_idx=progress_idx + 1)
-        return meta, None, gr.update(interactive=False)
+        return *self.state_lesson.meta_subs_refresh(meta), None, gr.update(interactive=False)
 
     def on_click_submit(self, meta: Meta, progress_idx: int, old_msg: str, words: list[str], *inputs):
         message = ""
@@ -413,12 +276,12 @@ class Tab_Lesson_Chosen:
                 message = PASSED_MSG
                 self.state_lesson.set_pass_phrase(meta, progress_idx, True)
                 new_meta = self.state_lesson.save_meta(meta)
-                return message, new_meta, gr.skip(), gr.skip() 
+                return message, *self.state_lesson.meta_subs_refresh(new_meta), gr.skip(), gr.skip() 
             else:
                 # If this page is already passed, this `submit` will switch to the next page.   
                 return gr.skip(), *self.on_click_next(meta, progress_idx)
 
-        return message, gr.skip(), gr.skip(), gr.skip()
+        return message, *self.state_lesson.meta_subs_refresh(None), gr.skip(), gr.skip()
 
     def on_click_favourite_origin(self, origin_meta: Meta, progress_idx: int, sheet: Sheet, pendind_update_meta: tuple):
         origin_meta = origin_meta.model_copy()
@@ -438,7 +301,10 @@ class Tab_Lesson_Chosen:
             )
 
         pendind_update_meta = (*pendind_update_meta, FAV_LESSON)
-        return origin_meta, pendind_update_meta
+        return (
+            *self.state_lesson.meta_subs_refresh(origin_meta), 
+            pendind_update_meta,
+        )
 
     def on_delete_favourite(self, fav_meta: Meta, progress_idx: int, fav_sheet: Sheet, pendind_update_meta: tuple):
         fav_meta = fav_meta.model_copy()
@@ -451,12 +317,17 @@ class Tab_Lesson_Chosen:
         if pending_origin != None:
             pendind_update_meta = (*pendind_update_meta, pending_origin)
 
-        return fav_meta, pendind_update_meta, fav_sheet, progress_idx
+        return (
+            *self.state_lesson.meta_subs_refresh(fav_meta), 
+            pendind_update_meta, 
+            fav_sheet, 
+            progress_idx,
+        )
 
     def on_click_restart(self, meta: Meta):
         self.state_lesson.reset_meta(meta)
         meta = self.state_lesson.save_meta(meta)
-        return meta
+        return self.state_lesson.meta_subs_refresh(meta)
 
     async def on_click_hint(
         self, 

@@ -7,7 +7,7 @@ from app.workflow._core_.ai_config import AIConfig
 from app.workflow._core_.llm_config import LLMConfig 
 from app.workflow._core_.tts_config import TTSConfig
 from app.workflow._core_.tts_runtime import PROVIDER_REGISTRY
-from app.ui.dialogs.confirm_dialog import ConfirmDialog
+from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
 from app.ui.states.state_llm import State_LLM 
 from app.ui.states.state_tts import State_TTS
 from app.ui.states.state_ai_base import State_AIBase
@@ -151,17 +151,17 @@ class Tab_AI:
                                 # both have delete button
                                 del_btn = gr.Button("⛔", elem_id="ai-small-btn")
                                 self.confirm_dialog.attach(
-                                        del_btn,
-                                        
+                                    del_btn,
+                                    on_click_fn = lambda : ConfirmDialogData(
                                         message=f"Are you sure you want to delete<br>\"<span>{item.alias}</span>\" ?<br>This cannot be undone!",
                                         confirm_text="Delete",
                                         cancel_text="Cancel",
                                         danger=True,
-
                                         confirm_fn=partial(self.on_delete, idx, manager_type),
                                         confirm_inputs=[state_manager.configs, state_manager.cur_model],
                                         confirm_outputs=[state_manager.configs, state_manager.cur_model],
-                                    )
+                                    ),
+                                )
 
                         else:
                             gr.Markdown('<span style="color:green; font-weight:bold;">Using</span>')

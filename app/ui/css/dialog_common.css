@@ -62,12 +62,12 @@
     font-weight: normal;
 }
 
-.dialog-confirm-dark {
+#dialog-confirm-dark {
     background-color: #393939;
     color: #fff;
 }
 
-.dialog-confirm-normal {
+#dialog-confirm-normal {
     background-color: #e4e4e7;
     color: #000000;
 }

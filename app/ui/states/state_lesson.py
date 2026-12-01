@@ -26,12 +26,37 @@ class State_Lesson:
         self.cache = gr.State(value=None)
         self.pending_uppdate_meta = gr.State(value=tuple())
 
-        self.cur_meta = gr.State(value=None)
-        # cur_sheet value type:
+        self.cur_sheet = gr.State(value=None)
+        # cur_meta value type:
         #   1. 0, means not yet loaded
         #   2. None, means loaded and no lesson is being selected
-        #   2. Sheet object, a lesson is being selected
-        self.cur_sheet = gr.State(value=0)
+        #   3. Meta object, a lesson is being selected
+        self.cur_meta = gr.State(value=0) # Don't start with None
+        # Meta sub-states
+        self.m_name = gr.State(value=None)
+        self.m_page = gr.State(value=None)
+        self.m_passed = gr.State(value=None)
+        self.m_favourite = gr.State(value=None)
+
+    def meta_subs_refresh(self, meta:Meta=None):
+        if not meta:
+            return (None, gr.skip(), gr.skip(), gr.skip(), gr.skip())
+        return (
+            meta,
+            meta.name,
+            meta.progress_idx + 1,
+            f"{meta.correct_count} / {meta.total}",
+            meta.favourite_count,
+        )
+
+    def meta_subs_outputs(self):
+        return (
+            self.cur_meta,
+            self.m_name,
+            self.m_page,
+            self.m_passed,
+            self.m_favourite,
+        )
     
     def load_to_outputs(self) -> tuple:
         metas: dict[str, Meta] = {} # lessons meta
@@ -41,23 +66,21 @@ class State_Lesson:
                 metas[lesson_name] = self.load_meta(lesson_name)
 
         cache = self.load_cache()
-        cur_lesson = cache.cur_lesson
+        cur_lesson_name = cache.cur_lesson
         cur_sort_by = cache.cur_sort_by
         cur_meta = None
         cur_sheet = None
-
-        if cur_lesson not in metas:
-            cur_lesson = ""
-        else:
-            cur_meta = metas[cur_lesson]
-            cur_sheet = self.load_sheet(cur_lesson)
+        
+        if cur_lesson_name in metas:
+            cur_meta = metas[cur_lesson_name]
+            cur_sheet = self.load_sheet(cur_lesson_name)
 
         return (
             metas, 
             cur_sort_by,
             cache,
-            cur_meta,
             cur_sheet,
+            *self.meta_subs_refresh(cur_meta),
         ) 
 
     def outputs(self):
@@ -65,8 +88,8 @@ class State_Lesson:
             self.metas, 
             self.sort_by,
             self.cache,
-            self.cur_meta,
             self.cur_sheet,
+            *self.meta_subs_outputs(),
         ]
 
     # region Cache Management

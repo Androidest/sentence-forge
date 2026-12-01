@@ -41,20 +41,21 @@ class Tab_Lesson:
                 )
 
             # switch event
-            state_lesson.cur_sheet.change(
-                self.on_cur_sheet_change,
-                inputs=[state_lesson.cur_sheet],
+            state_lesson.cur_meta.change(
+                self.on_change_cur_meta,
+                inputs=[state_lesson.cur_meta],
                 outputs=[lesson_list, lesson_chosen],
+                queue=False,
             )
 
-    def on_cur_sheet_change(
+    def on_change_cur_meta(
         self,
-        sheet: Sheet,
+        cur_meta: Meta,
     ) -> tuple:
         """
         Switch between the `Chosen` and the `List`
         """
-        is_chosen = sheet != None
+        is_chosen = cur_meta != None
         return (
             gr.update(visible=not is_chosen),
             gr.update(visible=is_chosen),

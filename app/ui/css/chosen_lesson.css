@@ -30,7 +30,7 @@
     margin-right: 5px;
 } */
 
-.fav-title p::before {
+#fav-title p::before {
     content: "🌟";
     font-size: 40px !important;
     top: 2px;

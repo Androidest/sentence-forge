@@ -18,6 +18,7 @@
     border-radius: 25px;
     background-color: #a2deca;
     height: 8px;
+    transition: width 0.3s ease;
 }
 
 .progress-bar-fill-2 {
@@ -25,6 +26,7 @@
     position: absolute;
     background-color: None;
     height: 8px;
+    transition: width 0.3s ease;
 }
 
 .progress-bar-fill-2::after {

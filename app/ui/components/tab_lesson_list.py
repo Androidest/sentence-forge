@@ -1,4 +1,6 @@
 import gradio as gr
+from functools import partial # closure variable capture
+
 from app.ui.models.meta import Meta
 from app.ui.dialogs.gen_lesson_dialog import GenLessonDialog
 from app.ui.components.sort_bar import SortBar
@@ -24,9 +26,9 @@ class Tab_Lesson_List:
             search_box = gr.Textbox("", elem_classes=["search-box"], max_lines=1, scale=0, min_width=200, container=False, placeholder="Search")
         
         # list of lessons
-        @gr.render(inputs=[state_lesson.metas, state_lesson.sort_by, search_box])
-        def render_tab(lessons: dict[str, Meta], sort_by: str, search: str):
-            with gr.Row():
+        with gr.Row(scale=0, elem_id="lesson-list"):
+            @gr.render(inputs=[state_lesson.metas, state_lesson.sort_by, search_box], show_progress="hidden")
+            def render_tab(lessons: dict[str, Meta], sort_by: str, search: str):
 
                 # Reorganize lessons, including sorting and filtering
                 sorted_lessons = state_lesson.reorganize_lessons(
@@ -39,10 +41,10 @@ class Tab_Lesson_List:
                 for meta in sorted_lessons:
                     self.render_card(meta)
 
-                # "+": The add button. The last item of the list 
-                with gr.Column(variant="panel", elem_id="card-item-fav", scale=0):
-                    add_btn = gr.Button("➕", variant="secondary", elem_id="card-click-button-fav") 
-                    gen_lesson_dialog.attach(add_btn)
+            # "+": The add button. The last item of the list 
+            with gr.Column(variant="panel", elem_id="card-item-fav", scale=0):
+                add_btn = gr.Button("➕", variant="secondary", elem_id="card-click-button-fav") 
+                gen_lesson_dialog.attach(add_btn)
 
     def render_card(
         self, 
@@ -51,7 +53,6 @@ class Tab_Lesson_List:
         """
         Render a card item(a lesson entry).
         """
-        s_meta = gr.State(meta)
         lesson_name = meta.name
 
         # Wrapper
@@ -77,15 +78,19 @@ class Tab_Lesson_List:
             # An invisible button covers the entire card to trigger the card's click event.
             item_btn = gr.Button("", elem_id="card-click-button")
             item_btn.click(
-                self.on_choose_lesson,
-                inputs=[s_meta],
+                partial(self.on_choose_lesson, meta),
+                inputs=[],
                 outputs=[
                     self.state_lesson.cur_meta,
                     self.state_lesson.cur_sheet,
                 ],
             )
 
-    def on_choose_lesson(self, meta: Meta) -> tuple:
+    def on_choose_lesson(
+        self, 
+        meta: Meta
+    ) -> tuple:
+        
         print(f"Choose lesson: {meta.name}")
         self.state_lesson.save_cache(
             cur_lesson = meta.name,

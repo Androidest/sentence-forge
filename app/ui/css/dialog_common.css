@@ -77,3 +77,14 @@
     font-weight: normal;
     border-radius: 25px;
 }
+
+#dialog-error {
+    margin-bottom: 5px;
+}
+
+#dialog-error p{
+    color: #cf6262;
+    font-size: 15px;
+    text-align: center;
+    line-height: 1.5;
+}

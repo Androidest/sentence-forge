@@ -8,7 +8,6 @@ from app.ui.components.tab_lesson_list import Tab_Lesson_List
 from app.ui.components.tab_lesson_chosen import Tab_Lesson_Chosen
 from app.ui.dialogs.gen_lesson_dialog import GenLessonDialog
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
-from app.utils.sheet import Sheet
 
 class Tab_Lesson:
 
@@ -45,6 +44,7 @@ class Tab_Lesson:
                 self.on_change_cur_meta,
                 inputs=[state_lesson.cur_meta],
                 outputs=[lesson_list, lesson_chosen],
+                show_progress="hidden",
                 queue=False,
             )
 

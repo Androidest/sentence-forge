@@ -121,7 +121,7 @@ class UIService:
         # lauch
         self.body.queue(
             max_size=20,                 
-            default_concurrency_limit=15,
+            default_concurrency_limit=35,
         ).launch(
             server_name=url, 
             server_port=port, 

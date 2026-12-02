@@ -1,0 +1,494 @@
+import gradio as gr
+import random
+import asyncio
+from functools import partial
+
+from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
+from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
+from app.ui.models.meta import Meta
+from app.ui.states.state_tts import State_TTS
+from app.ui.states.state_lesson import State_Lesson, FAV_LESSON
+from app.utils.sheet import Sheet
+from app.workflow._core_.tts_config import TTSConfig
+from app.utils.paths import PATH_AUDIO
+from app.utils.tools import to_safe_filename
+from app.ui.components.page_notice_area import PageNoticeArea
+
+class PageControlArea:
+    def __init__(
+            self, 
+            state_lesson: State_Lesson, 
+            state_tts: State_TTS, 
+            confirm_dialog: ConfirmDialog, 
+            lesson_gen_info_dialog: LessonGenInfoDialog,
+            notice_area: PageNoticeArea,
+        ):
+
+        self.state_lesson = state_lesson
+        self.notice_area = notice_area
+
+        # control panel
+        with gr.Row(min_height=10, elem_classes=["button-bar"]):
+            # visible = m_name != FAV_LESSON
+            with gr.Column(scale=0, min_width=50) as self.info_btn_wrapper: 
+                self.info_btn = gr.Button("🛈︎")
+            with gr.Column(scale=0, min_width=50):
+                self.restart = gr.Button("↺")
+            with gr.Column(scale=0, min_width=100):
+                # interactive=progress_idx > 0
+                self.prev_btn = gr.Button("◀")
+            with gr.Column(scale=0, min_width=120):
+                self.submit_btn = gr.Button("⏏ submit", elem_classes=["submit-button"])
+            with gr.Column(scale=0, min_width=100):
+                # interactive=progress_idx < len(sheet)-1
+                self.next_btn = gr.Button("▶")
+            with gr.Column(scale=0, min_width=50):
+                # visible = m_name != FAV_LESSON, elem_classes="favourite-on" if is_favourite else "favourite-off"
+                self.fav_toggle_btn = gr.Button("★") 
+                # visible = m_name == FAV_LESSON
+                self.fav_del_btn = gr.Button("★", elem_classes="favourite-on")
+            with gr.Column(scale=0, min_width=50):
+                self.hint = gr.Button("💡")
+
+        # audio control panel
+        # visible=is_passed
+        with gr.Row(min_height=10, elem_classes=["button-bar"]) as self.audio_ctrl_panel:
+            with gr.Column(scale=0, min_width=150):
+                self.read = gr.Button("🕪 read")
+            with gr.Column(scale=0, min_width=150):
+                # not interactive after switching pages, but becomes interactive once the `speak` button is clicked
+                self.regenerate_read = gr.Button("🕪 re-generate", interactive=False)
+
+        # audio output panel, not visible after switching pages, but becomes visible once the `speak` button is clicked
+        self.audio_out = gr.Audio(
+            label="", 
+            interactive=False, 
+            autoplay=True, 
+            show_label=False, 
+            container=False,
+            editable=False,
+            buttons=[],
+        )
+
+        self.register_rendering_events(state_lesson)
+
+        self.register_dialogs(
+            state_lesson=state_lesson, 
+            lesson_gen_info_dialog=lesson_gen_info_dialog, 
+            confirm_dialog=confirm_dialog,
+        )
+
+        self.register_events(
+            state_lesson=state_lesson, 
+            state_tts=state_tts,
+        )
+
+    def register_rendering_events(
+        self,
+        state_lesson: State_Lesson,
+    ):
+        state_lesson.m_name.change(
+            self.on_change_m_name,
+            inputs=[state_lesson.m_name],
+            outputs=[self.info_btn_wrapper, self.fav_toggle_btn, self.fav_del_btn],
+            show_progress="hidden",
+            queue=False,
+        )
+
+        state_lesson.m_is_favourite.change(
+            self.on_change_m_is_favourite,
+            inputs=[state_lesson.m_is_favourite],
+            outputs=[self.fav_toggle_btn],
+            show_progress="hidden",
+            queue=False,
+        )
+
+        state_lesson.m_page.change(
+            self.on_change_m_page,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=[self.prev_btn, self.next_btn, self.audio_out, self.read, self.regenerate_read],
+            show_progress="hidden",
+            queue=False,
+        )
+
+        state_lesson.m_is_passed.change(
+            self.on_change_m_is_passed,
+            inputs=[state_lesson.m_is_passed],
+            outputs=[self.audio_ctrl_panel],
+            show_progress="hidden",
+            queue=False,
+        )
+
+    def register_dialogs(
+        self,
+        state_lesson: State_Lesson,
+        lesson_gen_info_dialog: LessonGenInfoDialog,
+        confirm_dialog: ConfirmDialog,
+    ):
+        lesson_gen_info_dialog.attach(self.info_btn)
+
+        confirm_dialog.attach(
+            trigger=self.fav_del_btn,
+            on_click_fn=lambda : ConfirmDialogData(
+                message="Are you sure you want to remove this from <br><span>'Favourite'?</span>",
+                confirm_text="Sure",
+                cancel_text="Cancel",
+                danger=True,
+                confirm_fn=self.on_delete_favourite, 
+                confirm_inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
+                confirm_outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet]
+            ),
+        )
+
+    def register_events(
+        self, 
+        state_lesson: State_Lesson,
+        state_tts: State_TTS,
+    ):
+
+        # ========= restart ========
+        self.restart.click(
+            self.on_click_restart, 
+            inputs=[state_lesson.cur_meta], 
+            outputs=[*state_lesson.meta_subs_outputs()],
+            show_progress="hidden",
+        )
+
+        # ======= prev and next ===========
+        self.prev_btn.click(
+            self.on_click_prev, 
+            inputs=[state_lesson.cur_meta], 
+            outputs=[*state_lesson.meta_subs_outputs()],
+            show_progress="hidden",
+        )
+        self.next_btn.click(
+            self.on_click_next, 
+            inputs=[state_lesson.cur_meta], 
+            outputs=[*state_lesson.meta_subs_outputs()],
+            show_progress="hidden",
+        )
+
+        # ======== favourite ========
+        self.fav_toggle_btn.click(
+            self.on_click_favourite_origin, 
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
+            outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta]
+        )
+
+        # ======= audio ========
+        self.read.click(
+            partial(self.on_click_read, False),
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_tts.configs, state_tts.cur_model],
+            outputs=[self.audio_out, self.read, self.regenerate_read],
+            show_progress="hidden",
+        )
+
+        self.regenerate_read.click(
+            partial(self.on_click_read, True),
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_tts.configs, state_tts.cur_model],
+            outputs=[self.audio_out, self.read, self.regenerate_read],
+            show_progress="hidden",
+        )
+
+        self.audio_out.pause(
+            self.on_audio_pause,
+            outputs=[self.audio_out, self.read, self.regenerate_read],
+            show_progress="hidden",
+            queue=False,
+        )
+
+    def register_dynamic_events(
+        self, 
+        state_lesson: State_Lesson,
+        words: list[str],
+        input_boxes: list[gr.Textbox],
+    ):
+        # hint
+        self.hint.click(
+            partial(self.on_click_hint, words),
+            inputs=[*input_boxes],
+            outputs=[self.hint, *input_boxes],
+            show_progress="hidden",
+        )
+
+        # submit events
+        submit_fn = partial(self.on_click_submit, words)
+        inputs=[state_lesson.cur_meta, state_lesson.m_is_passed, *input_boxes]
+        outputs=[
+            self.notice_area.message, 
+            *state_lesson.meta_subs_outputs(), 
+        ]
+
+        for tb in input_boxes:
+            tb.submit(
+                submit_fn, 
+                inputs=inputs, 
+                outputs=outputs,
+            )
+            
+        self.submit_btn.click(
+            submit_fn,
+            inputs=inputs, 
+            outputs=outputs,
+        )
+
+    # region Rendering Events
+
+    def on_change_m_name(
+        self, 
+        m_name: str
+    ): 
+        return (
+            gr.update(visible=m_name != FAV_LESSON),
+            gr.update(visible=m_name != FAV_LESSON),
+            gr.update(visible=m_name == FAV_LESSON),
+        )
+
+    def on_change_m_is_favourite(
+        self, 
+        m_is_favourite: bool,
+    ): 
+        return gr.update(elem_classes="favourite-on" if m_is_favourite else "favourite-off")
+
+    def on_change_m_page(
+        self, 
+        cur_meta: Meta,
+        cur_sheet: Sheet,
+    ): 
+        if not cur_meta:
+            return gr.skip()
+        
+        return (
+            gr.update(interactive=cur_meta.progress_idx > 0), # prev_btn, 
+            gr.update(interactive=cur_meta.progress_idx < len(cur_sheet)-1), # next_btn
+            None, # audio_out
+            gr.update(interactive=True), # read
+            gr.update(interactive=False), # regenerate_read
+        )
+
+    def on_change_m_is_passed(
+        self, 
+        m_is_passed: bool,
+    ): 
+        return gr.update(visible=m_is_passed)
+
+    # endregion Rendering Events
+    
+    # region Normal Events
+
+    def on_click_restart(
+        self, 
+        meta: Meta
+    ):
+        self.state_lesson.reset_meta(meta)
+        meta = self.state_lesson.save_meta(meta)
+        return self.state_lesson.meta_subs_refresh(meta)
+
+    def on_click_prev(
+        self, 
+        cur_meta: Meta
+    ):
+        cur_meta = self.state_lesson.save_meta(cur_meta, progress_idx=cur_meta.progress_idx - 1)
+        return self.state_lesson.meta_subs_refresh(cur_meta) 
+
+    def on_click_next(
+        self, 
+        cur_meta: Meta
+    ):
+        cur_meta = self.state_lesson.save_meta(cur_meta, progress_idx=cur_meta.progress_idx + 1)
+        return self.state_lesson.meta_subs_refresh(cur_meta)
+
+    def on_click_favourite_origin(
+        self, 
+        origin_meta: Meta, 
+        sheet: Sheet, 
+        pendind_update_meta: tuple
+    ):
+        origin_meta = origin_meta.model_copy()
+        if not self.state_lesson.is_phrase_favourite(origin_meta, origin_meta.progress_idx):
+            self.state_lesson.save_favourite(
+                val=sheet[origin_meta.progress_idx].to_dict(),
+                meta=origin_meta, 
+                idx=origin_meta.progress_idx,
+            )
+
+        else:
+            self.state_lesson.delete_favourite(
+                en_key=sheet[origin_meta.progress_idx, "SRC"],
+                meta=origin_meta,
+                idx=origin_meta.progress_idx,
+                is_origin=True,
+            )
+
+        pendind_update_meta = (*pendind_update_meta, FAV_LESSON)
+        return (
+            *self.state_lesson.meta_subs_refresh(origin_meta), 
+            pendind_update_meta,
+        )
+
+    def on_delete_favourite(
+        self,
+        fav_meta: Meta, 
+        fav_sheet: Sheet, 
+        pendind_update_meta: tuple
+    ):
+        fav_meta = fav_meta.model_copy()
+        fav_sheet, pending_origin = self.state_lesson.delete_favourite(
+            en_key=fav_sheet[fav_meta.progress_idx, "SRC"],
+            meta=fav_meta,
+            idx=fav_meta.progress_idx,
+            is_origin=False,
+        )
+        if pending_origin != None:
+            pendind_update_meta = (*pendind_update_meta, pending_origin)
+
+        return (
+            *self.state_lesson.meta_subs_refresh(fav_meta), 
+            pendind_update_meta, 
+            fav_sheet,
+        )
+
+    async def on_click_read(
+        self,
+        regenerate: bool,
+        cur_meta: Meta,
+        cur_sheet: Sheet,
+        tts_configs: list[TTSConfig],
+        cur_model: int,
+    ):
+        yield (
+            gr.update(value=None, playback_position=0), 
+            gr.update(interactive=False),
+            gr.update(interactive=False),
+        )
+        await asyncio.sleep(0.02)
+        
+        if cur_model < 0 or cur_model >= len(tts_configs):
+            gr.Warning("Currently, no TTS model is selected!")
+            return
+
+        src_sentence = cur_sheet[cur_meta.progress_idx, "SRC"]
+        print(f"Reading: {src_sentence}")
+
+        model_config = tts_configs[cur_model]
+        filename = to_safe_filename(src_sentence)
+        filepath = PATH_AUDIO/f"{filename}.{model_config.voice_id}.wav"
+
+        if not filepath.exists() or regenerate:
+            from app.workflow._core_.tts_runtime import TTSRuntime
+            runtime = TTSRuntime(model_config)
+            model = runtime.get_model()
+            data = model.synthesize(src_sentence)
+            yield (
+                gr.update(value=data, playback_position=0), 
+                gr.skip(),
+                gr.skip(),
+            )
+            runtime.save_audio(data, filepath)
+        else:
+            with open(filepath, "rb") as f:
+                data = f.read()
+            yield (
+                gr.update(value=data, playback_position=0), 
+                gr.skip(),
+                gr.skip(),
+            )
+
+    def on_audio_pause(self):
+        return (
+            gr.update(playback_position=0),
+            gr.update(interactive=True), 
+            gr.update(interactive=True), 
+        )
+
+    # endregion Normal Events
+
+    # region Dynamic Input Events
+    
+    def on_click_submit(
+        self, 
+        words: list[str], 
+        meta: Meta, 
+        is_passed: bool, 
+        *inputs
+    ):
+        message = ""
+        incorrect_count = 0
+        case_incorrect_count = 0
+
+        for w, iw in zip(words, inputs):
+            if iw == "":
+                message = PageNoticeArea.format_error(msg="Please fill in all the blanks. ")
+            elif iw != w:
+                incorrect_count += 1
+                if iw.lower() == w.lower():
+                    case_incorrect_count += 1
+
+        if case_incorrect_count > 0:
+            if case_incorrect_count == 1:
+                message += PageNoticeArea.format_error(msg=f"{case_incorrect_count} word has case issue. ")
+            else:
+                message += PageNoticeArea.format_error(msg=f"{case_incorrect_count} words have case issue. ")
+
+        incorrect_count = incorrect_count - case_incorrect_count
+        if incorrect_count > 0:
+            if incorrect_count == 1:
+                message += PageNoticeArea.format_error(msg=f"{incorrect_count} word is incorrect.")
+            else:
+                message += PageNoticeArea.format_error(msg=f"{incorrect_count} words are incorrect.")
+
+        new_meta = meta
+        if message == "":
+            message = PageNoticeArea.get_passed_msg()
+            if is_passed:
+                # If this page is already passed, this `submit` will switch to the next page.  
+                new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
+            else:
+                self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
+                new_meta = self.state_lesson.save_meta(meta)
+
+        return (
+            gr.update(value=message, visible=message!=""),
+            *self.state_lesson.meta_subs_refresh(new_meta), 
+        )
+
+    async def on_click_hint(
+        self, 
+        words: list[str], 
+        *inputs: list[str],
+    ):
+        candidate = []
+        for i, (word, in_word) in enumerate(zip(words, inputs)):
+            if word != in_word:
+                candidate.append((i, word))
+
+        if not candidate:
+            yield (
+                gr.update(interactive=True), 
+                *([gr.skip()]*len(inputs)),
+            )
+            return
+
+        chosen_word = random.sample(candidate, 1)
+        out_inputs = [ gr.update(interactive=False) ] * len(inputs)
+        for (i, word) in chosen_word:
+            masked_word = self.state_lesson.random_mask_word(word, mask_ratio=0.6)
+            out_inputs[i] = gr.update(value=masked_word, interactive=False, elem_id="word-wrapper")
+
+        yield (
+            gr.update(interactive=False), 
+            *out_inputs,
+        )
+
+        await asyncio.sleep(3)
+
+        out_inputs = []
+        for i, in_word in enumerate(inputs):
+            out_inputs.append(gr.update(value=in_word, interactive=True, elem_id=""))
+
+        yield (
+            gr.update(interactive=True), 
+            *out_inputs,
+        )
+
+    # endregion Dynamic Input Events

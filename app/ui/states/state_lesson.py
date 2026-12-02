@@ -35,16 +35,20 @@ class State_Lesson:
         # Meta sub-states
         self.m_name = gr.State(value=None)
         self.m_page = gr.State(value=None)
-        self.m_passed = gr.State(value=None)
-        self.m_favourite = gr.State(value=None)
+        self.m_is_passed = gr.State(value=None)
+        self.m_is_favourite = gr.State(value=None)
+        self.m_correct_count = gr.State(value=None)
+        self.m_favourite_count = gr.State(value=None)
 
     def meta_subs_refresh(self, meta:Meta=None):
         if not meta:
-            return (None, gr.skip(), gr.skip(), gr.skip(), gr.skip())
+            return (None, gr.skip(), -1, gr.skip(), gr.skip(), gr.skip(), gr.skip())
         return (
             meta,
             meta.name,
             meta.progress_idx + 1,
+            self.is_phrase_passed(meta, meta.progress_idx),
+            self.is_phrase_favourite(meta, meta.progress_idx),
             f"{meta.correct_count} / {meta.total}",
             meta.favourite_count,
         )
@@ -54,8 +58,10 @@ class State_Lesson:
             self.cur_meta,
             self.m_name,
             self.m_page,
-            self.m_passed,
-            self.m_favourite,
+            self.m_is_passed,
+            self.m_is_favourite,
+            self.m_correct_count,
+            self.m_favourite_count,
         )
     
     def load_to_outputs(self) -> tuple:
@@ -601,5 +607,9 @@ class State_Lesson:
         
         return ''.join(chars)
 
-    
+    def check_name_available(
+        self,
+        name: str,
+    ):
+        return not (PATH_LESSONS / f"{name}.json").exists() and not (PATH_LESSONS / f"{name}.xlsx").exists()
     # endregion Misc Functions

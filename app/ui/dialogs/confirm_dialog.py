@@ -14,7 +14,7 @@ class ConfirmDialogData(BaseModel):
     # confirm button
     confirm_fn: Callable|None = Field(default=None)
     confirm_inputs: list[gr.State] = Field(default_factory=list)
-    confirm_outputs: list[gr.State] = Field(default_factory=list)
+    confirm_outputs: list[gr.State|gr.Component] = Field(default_factory=list)
     # cancel button
     cancel_fn: Callable = Field(default=lambda: None)
     cancel_inputs: list[gr.State] = Field(default_factory=list)
@@ -28,6 +28,7 @@ class ConfirmDialog:
             with gr.Column(elem_classes=["dialog-panel"]):
                 self.msg = gr.Markdown(scale=0)
                 self.textbox = gr.Textbox(show_label=False, interactive=True, visible=False)
+                self.error = gr.Markdown(value="", scale=0, elem_id="dialog-error", visible=False)
 
                 with gr.Row():
                     self.confirm_btn = gr.Button(
@@ -60,8 +61,8 @@ class ConfirmDialog:
                     outputs=data.confirm_outputs,
                     show_progress="hidden",
                 ).success(
-                    fn=lambda: gr.update(visible=False),
-                    inputs=None,
+                    fn=lambda error: gr.update(visible=error!=""),
+                    inputs=[self.error],
                     outputs=[self.panel],
                 )
         
@@ -124,7 +125,8 @@ class ConfirmDialog:
             gr.update(value=data.textbox, visible=data.textbox != None),
             gr.update(value=data.message, elem_classes=["dialog-message-tb" if data.textbox else "dialog-message" ]),
             gr.update(value=data.confirm_text),
-            gr.update(value=data.cancel_text, elem_id="dialog-confirm-dark" if data.danger else "dialog-confirm-normal")
+            gr.update(value=data.cancel_text, elem_id="dialog-confirm-dark" if data.danger else "dialog-confirm-normal"),
+            gr.update(value="", visible=False),
         )
 
     def on_active_outputs(self):
@@ -138,4 +140,5 @@ class ConfirmDialog:
             self.msg,
             self.confirm_btn,
             self.cancel_btn,
+            self.error,
         )

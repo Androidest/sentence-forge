@@ -37,24 +37,14 @@ class LessonTitleBar:
             # delete lesson button
             self.del_btn = gr.Button("⛔", scale=0, elem_classes=["lesson-delete-btn"])
 
-        self.register_events()
-        self.register_dialogs()
+        self.register_rendering_events(state_lesson)
+        self.register_events(state_lesson)
+        self.register_dialogs(state_lesson)
 
-    def register_events(self):
-        state_lesson = self.state_lesson
-
-        self.exit_btn.click(
-            self.on_exit_lesson, 
-            inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta], 
-            outputs=[
-                state_lesson.cur_sheet, 
-                state_lesson.metas, 
-                state_lesson.pending_uppdate_meta,
-                *state_lesson.meta_subs_outputs(),
-            ],
-            show_progress="hidden",
-        )
-
+    def register_rendering_events(
+        self,
+        state_lesson: State_Lesson,
+    ):
         state_lesson.m_name.change(
             self.on_change_m_name,
             inputs=[state_lesson.cur_meta],
@@ -78,23 +68,42 @@ class LessonTitleBar:
             queue=False,
         )
 
-        state_lesson.m_passed.change(
+        state_lesson.m_correct_count.change(
             lambda passed: f"⫶☰ Passed: {passed}",
-            inputs=[state_lesson.m_passed],
+            inputs=[state_lesson.m_correct_count],
             outputs=[self.c_passed],
             show_progress="hidden",
             queue=False,
         )
 
-        state_lesson.m_favourite.change(
+        state_lesson.m_favourite_count.change(
             lambda fav_count: f"★ Favourite: {fav_count}",
-            inputs=[state_lesson.m_favourite],
+            inputs=[state_lesson.m_favourite_count],
             outputs=[self.c_favourite],
             show_progress="hidden",
             queue=False,
         )
 
-    def register_dialogs(self):
+    def register_events(
+        self, 
+        state_lesson: State_Lesson
+    ):
+        self.exit_btn.click(
+            self.on_exit_lesson, 
+            inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta], 
+            outputs=[
+                state_lesson.cur_sheet, 
+                state_lesson.metas, 
+                state_lesson.pending_uppdate_meta,
+                *state_lesson.meta_subs_outputs(),
+            ],
+            show_progress="hidden",
+        )
+
+    def register_dialogs(
+        self,
+        state_lesson: State_Lesson,
+    ):
 
         # for rename button
         self.confirm_dialog.attach(
@@ -106,14 +115,15 @@ class LessonTitleBar:
                 cancel_text="Cancel",
                 danger=True,
                 confirm_fn=self.on_rename_lesson, 
-                confirm_inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, self.state_lesson.metas],
+                confirm_inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.metas],
                 confirm_outputs=[
-                    self.state_lesson.cur_sheet, 
-                    self.state_lesson.metas,
-                    *self.state_lesson.meta_subs_outputs(),
+                    state_lesson.cur_sheet, 
+                    state_lesson.metas,
+                    *state_lesson.meta_subs_outputs(),
+                    self.confirm_dialog.error,
                 ], 
             ),
-            inputs=[self.state_lesson.cur_meta],
+            inputs=[state_lesson.cur_meta],
         )
 
         # for delete button
@@ -125,15 +135,15 @@ class LessonTitleBar:
                 cancel_text="Cancel",
                 danger=True,
                 confirm_fn=self.on_delete_lesson, 
-                confirm_inputs=[self.state_lesson.cur_meta, self.state_lesson.metas, self.state_lesson.pending_uppdate_meta],
+                confirm_inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta],
                 confirm_outputs=[
-                    self.state_lesson.cur_sheet, 
-                    self.state_lesson.metas, 
-                    self.state_lesson.pending_uppdate_meta,
-                    *self.state_lesson.meta_subs_outputs(),
+                    state_lesson.cur_sheet, 
+                    state_lesson.metas, 
+                    state_lesson.pending_uppdate_meta,
+                    *state_lesson.meta_subs_outputs(),
                 ], 
             ),
-            inputs=[self.state_lesson.cur_meta],
+            inputs=[state_lesson.cur_meta],
         )
 
     def on_change_m_name(
@@ -150,20 +160,56 @@ class LessonTitleBar:
             gr.update(visible=not is_FAV_LESSON), # rename_btn
             gr.update(visible=not is_FAV_LESSON), # del_btn
         )
-    
+
+    def on_rename_lesson(
+        self, 
+        new_name: str,
+        cur_meta: Meta,
+        cur_sheet: Sheet,
+        metas: dict[str, Meta],
+    ) -> tuple:
+
+        if not self.state_lesson.check_name_available(new_name):
+            return (
+                gr.skip(), 
+                gr.skip(),
+                *self.state_lesson.meta_subs_refresh(cur_meta), 
+                gr.update(value=f"Name `{new_name}` already exists!", visible=True),
+            )
+
+        old_name = cur_meta.name
+        self.state_lesson.rename_sheet(cur_sheet, new_name)
+        new_meta = self.state_lesson.rename_meta(cur_meta, new_name)
+
+        new_metas = {
+            k: v
+            for k, v in metas.items()
+            if k != old_name
+        }
+        new_metas[new_meta.name] = new_meta
+
+        gr.Info(f"Renamed Lesson `{old_name}` to `{new_name}`")
+        return (
+            cur_sheet, 
+            new_metas,
+            *self.state_lesson.meta_subs_refresh(new_meta), 
+            gr.update(visible=False),
+        )
+
     def on_exit_lesson(
         self, 
-        meta: Meta, 
+        cur_meta: Meta, 
         metas: dict, 
         pending_update_meta:tuple
     ) -> tuple:
 
-        if not meta:
+        if not cur_meta:
             return gr.skip()
         
         # refresh lessons list with the updated meta
         new_metas = metas.copy() 
-        new_metas[meta.name] = meta
+        if cur_meta.name in new_metas: # It's possible being deleted
+            new_metas[cur_meta.name] = cur_meta
 
         # update all the pending meta that are changed by setting Favourites
         if len(pending_update_meta) > 0:
@@ -181,58 +227,27 @@ class LessonTitleBar:
             (), # pending_update_meta
             *self.state_lesson.meta_subs_refresh(None),
         )
-
-    def on_rename_lesson(
-        self, 
-        new_name: str,
-        meta: Meta,
-        sheet: Sheet,
-        metas: dict[str, Meta],
-    ) -> tuple:
-        print(new_name)
-        old_name = meta.name
-        self.state_lesson.rename_sheet(sheet, new_name)
-        new_meta = self.state_lesson.rename_meta(meta, new_name)
-
-        new_metas = {
-            k: v
-            for k, v in metas.items()
-            if k != old_name
-        }
-        new_metas[new_meta.name] = new_meta
-
-        gr.Info(f"Renamed Lesson `{old_name}` to `{new_name}`")
-        return (
-            sheet, 
-            new_metas,
-            *self.state_lesson.meta_subs_refresh(new_meta), 
-        )
     
     def on_delete_lesson(
         self, 
-        meta: Meta, 
+        cur_meta: Meta, 
         metas: dict, 
         pending_update_meta:tuple
     ) -> tuple:
 
-        lesson_name = meta.name
-
-        # perform exit
-        sheet, new_metas, pending_update_meta, *meta_subs = self.on_exit_lesson(
-            metas=metas,
-            meta=meta,
-            pending_update_meta=pending_update_meta,
-        )
+        if not cur_meta:
+            return gr.skip()
 
         # delete
-        del new_metas[lesson_name]
+        lesson_name = cur_meta.name
+        del metas[lesson_name]
         self.state_lesson.delete_sheet(lesson_name)
         self.state_lesson.delete_meta(lesson_name)
         gr.Info(f"⛔ Lesson {lesson_name} deleted successfully! ⛔")
 
-        return (
-            sheet,  # cur_sheet
-            new_metas,  # metas
-            pending_update_meta, # pending_update_meta
-            *meta_subs, 
+        # perform exit
+        return self.on_exit_lesson(
+            metas=metas,
+            cur_meta=cur_meta,
+            pending_update_meta=pending_update_meta,
         )

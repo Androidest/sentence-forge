@@ -1,7 +1,8 @@
-from typing import TypedDict, Unpack
+from typing import Callable, Unpack
 import gradio as gr
 import json
 import random
+import inspect
 
 from app.ui.models.cache import Cache, CacheUpdate
 from app.ui.models.meta import Meta, MetaUpdate
@@ -26,12 +27,13 @@ class State_Lesson:
         self.cache = gr.State(value=None)
         self.pending_uppdate_meta = gr.State(value=tuple())
 
-        self.cur_sheet = gr.State(value=None)
         # cur_meta value type:
         #   1. 0, means not yet loaded
         #   2. None, means loaded and no lesson is being selected
         #   3. Meta object, a lesson is being selected
+        self.has_lesson_chosen = gr.State(value=None) # Don't start with None
         self.cur_meta = gr.State(value=0) # Don't start with None
+        self.cur_sheet = gr.State(value=0)
         # Meta sub-states
         self.m_name = gr.State(value=None)
         self.m_page = gr.State(value=None)
@@ -40,31 +42,10 @@ class State_Lesson:
         self.m_correct_count = gr.State(value=None)
         self.m_favourite_count = gr.State(value=None)
 
-    def meta_subs_refresh(self, meta:Meta=None):
-        if not meta:
-            return (None, gr.skip(), -1, gr.skip(), gr.skip(), gr.skip(), gr.skip())
-        return (
-            meta,
-            meta.name,
-            meta.progress_idx + 1,
-            self.is_phrase_passed(meta, meta.progress_idx),
-            self.is_phrase_favourite(meta, meta.progress_idx),
-            f"{meta.correct_count} / {meta.total}",
-            meta.favourite_count,
-        )
-
-    def meta_subs_outputs(self):
-        return (
-            self.cur_meta,
-            self.m_name,
-            self.m_page,
-            self.m_is_passed,
-            self.m_is_favourite,
-            self.m_correct_count,
-            self.m_favourite_count,
-        )
-    
-    def load_to_outputs(self) -> tuple:
+        self._choose_lesson_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
+        self._choose_lesson_outputs: list[gr.Component] = []
+   
+    def init_load(self) -> tuple:
         metas: dict[str, Meta] = {} # lessons meta
         if PATH_LESSONS.exists():
             for file_path in PATH_LESSONS.rglob(f"*.xlsx"):
@@ -75,29 +56,117 @@ class State_Lesson:
         cur_lesson_name = cache.cur_lesson
         cur_sort_by = cache.cur_sort_by
         cur_meta = None
-        cur_sheet = None
         
         if cur_lesson_name in metas:
             cur_meta = metas[cur_lesson_name]
-            cur_sheet = self.load_sheet(cur_lesson_name)
 
         return (
             metas, 
             cur_sort_by,
             cache,
-            cur_sheet,
-            *self.meta_subs_refresh(cur_meta),
+            *self.chosse_lesson(cur_meta),
         ) 
 
-    def outputs(self):
-        return [
+    def init_load_outputs(self):
+        return (
             self.metas, 
             self.sort_by,
             self.cache,
-            self.cur_sheet,
-            *self.meta_subs_outputs(),
-        ]
+            *self.choose_lesson_outputs(),
+        )
 
+    def add_choose_lesson_event(
+        self,
+        fn: Callable[[Meta, Sheet], tuple[any]],
+        outputs: list[gr.Component],
+    ):
+        param_count = len(inspect.signature(fn).parameters.values())
+        if param_count != 2:
+            raise ValueError(f"The give function `{fn}` has {param_count} parameters, but requires 2!")
+        
+        if isinstance(outputs, tuple):
+            outputs = list(outputs)
+        if not isinstance(outputs, list):
+            outputs = [outputs]
+
+        self._choose_lesson_fns.append(fn)
+        self._choose_lesson_outputs.extend(outputs)
+        return fn, outputs
+
+    def chosse_lesson(
+        self,
+        meta: Meta = None,
+    ) -> tuple:
+
+        if not meta:
+            return (
+                None,
+                None,
+                False,
+                *[gr.skip() for _ in self._choose_lesson_outputs],
+            )
+        
+        sheet = self.load_sheet(meta.name)
+
+        output_vals = []
+        for fn in self._choose_lesson_fns:
+            outs = fn(meta, sheet)
+            if not isinstance(outs, tuple):
+                output_vals.append(outs)
+            else:
+                output_vals.extend(outs)
+
+        return (
+            meta,
+            sheet,
+            True,
+            *output_vals,
+        )
+
+    def choose_lesson_outputs(self):
+        return (
+            self.cur_meta,
+            self.cur_sheet,
+            self.has_lesson_chosen,
+            *self._choose_lesson_outputs,
+        )
+
+    def update_meta(self, meta:Meta):
+        return (
+            meta,
+            meta.name,
+            meta.progress_idx + 1,
+            self.is_phrase_passed(meta, meta.progress_idx),
+            self.is_phrase_favourite(meta, meta.progress_idx),
+            f"{meta.correct_count} / {meta.total}",
+            meta.favourite_count,
+        )
+
+    def update_meta_outputs(self):
+        return (
+            self.cur_meta,
+            self.m_name,
+            self.m_page,
+            self.m_is_passed,
+            self.m_is_favourite,
+            self.m_correct_count,
+            self.m_favourite_count,
+        )
+ 
+    def exit_lesson(self):
+        return (
+            None,
+            gr.skip(),
+            False,
+        )
+
+    def exit_lesson_outputs(self):
+        return (
+            self.cur_meta,
+            self.cur_sheet,
+            self.has_lesson_chosen,
+        )
+    
     # region Cache Management
 
     def load_cache(self) -> Cache:

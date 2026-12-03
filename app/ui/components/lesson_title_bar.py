@@ -45,9 +45,8 @@ class LessonTitleBar:
         self,
         state_lesson: State_Lesson,
     ):
-        state_lesson.m_name.change(
-            self.on_change_m_name,
-            inputs=[state_lesson.cur_meta],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_name,
             outputs=[
                 self.c_name,
                 self.c_learning,
@@ -56,30 +55,47 @@ class LessonTitleBar:
                 self.rename_btn,
                 self.del_btn,
             ],
+        )
+        state_lesson.m_name.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
-        
-        state_lesson.m_page.change(
-            lambda page: f"Page: {page}",
-            inputs=[state_lesson.m_page],
+    
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_page,
             outputs=[self.c_page],
+        )
+        state_lesson.m_page.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        state_lesson.m_correct_count.change(
-            lambda passed: f"⫶☰ Passed: {passed}",
-            inputs=[state_lesson.m_correct_count],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_correct_count,
             outputs=[self.c_passed],
+        )
+        state_lesson.m_correct_count.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        state_lesson.m_favourite_count.change(
-            lambda fav_count: f"★ Favourite: {fav_count}",
-            inputs=[state_lesson.m_favourite_count],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_favourite_count,
             outputs=[self.c_favourite],
+        )
+        state_lesson.m_favourite_count.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
@@ -92,10 +108,9 @@ class LessonTitleBar:
             self.on_exit_lesson, 
             inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta], 
             outputs=[
-                state_lesson.cur_sheet, 
                 state_lesson.metas, 
                 state_lesson.pending_uppdate_meta,
-                *state_lesson.meta_subs_outputs(),
+                *state_lesson.exit_lesson_outputs(),
             ],
             show_progress="hidden",
         )
@@ -119,7 +134,7 @@ class LessonTitleBar:
                 confirm_outputs=[
                     state_lesson.cur_sheet, 
                     state_lesson.metas,
-                    *state_lesson.meta_subs_outputs(),
+                    *state_lesson.update_meta_outputs(),
                     self.confirm_dialog.error,
                 ], 
             ),
@@ -137,29 +152,56 @@ class LessonTitleBar:
                 confirm_fn=self.on_delete_lesson, 
                 confirm_inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta],
                 confirm_outputs=[
-                    state_lesson.cur_sheet, 
                     state_lesson.metas, 
                     state_lesson.pending_uppdate_meta,
-                    *state_lesson.meta_subs_outputs(),
+                    *state_lesson.exit_lesson_outputs(),
                 ], 
             ),
             inputs=[state_lesson.cur_meta],
         )
 
+    # region Rendering events
+     
     def on_change_m_name(
         self,
-        cur_meta: Meta,
+        meta: Meta,
+        sheet: Sheet
     ) -> tuple:
 
-        is_FAV_LESSON = cur_meta.name == FAV_LESSON
+        is_FAV_LESSON = meta.name == FAV_LESSON
         return (
-            gr.update(value=cur_meta.name, elem_id="fav-title" if is_FAV_LESSON else ""), # c_name
-            gr.update(value=f"Learning: {cur_meta.gen_params.source_language}", visible=not is_FAV_LESSON), # c_learning
-            gr.update(value=f"Difficulty: {cur_meta.gen_params.difficulty}", visible=not is_FAV_LESSON), # c_difficulty
+            gr.update(value=meta.name, elem_id="fav-title" if is_FAV_LESSON else ""), # c_name
+            gr.update(value=f"Learning: {meta.gen_params.source_language}", visible=not is_FAV_LESSON), # c_learning
+            gr.update(value=f"Difficulty: {meta.gen_params.difficulty}", visible=not is_FAV_LESSON), # c_difficulty
             gr.update(visible=not is_FAV_LESSON), # c_favourite
-            gr.update(visible=not is_FAV_LESSON), # rename_btn
+            gr.update(render=not is_FAV_LESSON), # rename_btn
             gr.update(visible=not is_FAV_LESSON), # del_btn
         )
+    
+    def on_change_m_page(
+        self,
+        meta: Meta,
+        sheet: Sheet,
+    ):
+        return f"Page: {meta.progress_idx + 1}"
+
+    def on_change_m_correct_count(
+        self,
+        meta: Meta,
+        sheet: Sheet,
+    ):
+        return f"⫶☰ Passed: {meta.correct_count} / {meta.total}"
+
+    def on_change_m_favourite_count(
+        self,
+        meta: Meta,
+        sheet: Sheet,
+    ):
+        return f"★ Favourite: {meta.favourite_count}"
+
+    # endregion Rendering events
+    
+    # region Click events
 
     def on_rename_lesson(
         self, 
@@ -173,7 +215,7 @@ class LessonTitleBar:
             return (
                 gr.skip(), 
                 gr.skip(),
-                *self.state_lesson.meta_subs_refresh(cur_meta), 
+                *self.state_lesson.update_meta(cur_meta), 
                 gr.update(value=f"Name `{new_name}` already exists!", visible=True),
             )
 
@@ -192,7 +234,7 @@ class LessonTitleBar:
         return (
             cur_sheet, 
             new_metas,
-            *self.state_lesson.meta_subs_refresh(new_meta), 
+            *self.state_lesson.update_meta(new_meta), 
             gr.update(value=""),
         )
 
@@ -220,12 +262,11 @@ class LessonTitleBar:
         self.state_lesson.save_cache(
             cur_lesson=""
         )
-        
+
         return (
-            None, # cur_sheet
             new_metas, # metas
             (), # pending_update_meta
-            *self.state_lesson.meta_subs_refresh(None),
+            *self.state_lesson.exit_lesson(), # exit
         )
     
     def on_delete_lesson(
@@ -251,3 +292,6 @@ class LessonTitleBar:
             cur_meta=cur_meta,
             pending_update_meta=pending_update_meta,
         )
+
+    # endregion Click events
+    

@@ -46,36 +46,42 @@ class Tab_Lesson_Chosen:
                 lesson_gen_info_dialog=lesson_gen_info_dialog, 
                 notice_area=notice_area,
             )
+            input_area.set_controler(control_area)
+            
+        self.register_rendering_events(state_lesson)
 
-        input_area.set_controler(control_area)
-        self.register_rendering_events()
+    def register_rendering_events(
+        self, 
+        state_lesson: State_Lesson
+    ):
 
-    def register_rendering_events(self):
-
-        self.state_lesson.cur_sheet.change(
-            self.on_change_sheet,
-            inputs=[self.state_lesson.cur_sheet],
-            outputs=[
-                self.empty_content, 
-                self.lesson_content
-            ],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_sheet,
+            outputs=[self.empty_content, self.lesson_content],
+        )
+        state_lesson.cur_sheet.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        self.state_lesson.m_page.change(
-            self.on_change_page,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=[
-                self.display_lang_1, 
-                self.display_lang_2
-            ],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_page,
+            outputs=[self.display_lang_1, self.display_lang_2],
+        )
+        state_lesson.m_page.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
     def on_change_sheet(
         self,
+        meta: Meta,
         sheet: Sheet,
     ):
         has_content = sheet != None and len(sheet) > 0

@@ -51,7 +51,7 @@ class Tab_AI:
         self.state_managers[manager_type] = state_manager
 
         # list of ai config
-        @gr.render(inputs=[state_manager.configs, state_manager.cur_model])
+        @gr.render(inputs=[state_manager.configs, state_manager.cur_model], show_progress="hidden")
         def render_list(items: list[AIConfig], cur_model: int):
 
             items.sort(key=lambda i: i.id)

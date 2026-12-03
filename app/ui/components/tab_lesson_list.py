@@ -80,10 +80,8 @@ class Tab_Lesson_List:
             item_btn.click(
                 partial(self.on_choose_lesson, meta),
                 inputs=[self.state_lesson.cur_meta],
-                outputs=[
-                    *self.state_lesson.meta_subs_outputs(),
-                    self.state_lesson.cur_sheet,
-                ],
+                outputs=self.state_lesson.choose_lesson_outputs(),
+                show_progress="hidden",
             )
 
     def on_choose_lesson(
@@ -99,7 +97,4 @@ class Tab_Lesson_List:
         self.state_lesson.save_cache(
             cur_lesson = meta.name,
         )
-        return (
-            *self.state_lesson.meta_subs_refresh(meta), 
-            self.state_lesson.load_sheet(meta.name),
-        )
+        return self.state_lesson.chosse_lesson(meta)

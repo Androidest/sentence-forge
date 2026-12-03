@@ -17,7 +17,7 @@ class State_AIBase(Generic[T]):
         self.configs = gr.State(value=[])
         self.cur_model = gr.State(value=-1)
 
-    def load_to_outputs(self) -> tuple[list[T], int]:
+    def init_load(self) -> tuple[list[T], int]:
         configs: list[T] = []
 
         if self.PATH_MODEL.exists():
@@ -35,9 +35,12 @@ class State_AIBase(Generic[T]):
         else:
             cur_model = 0 if len(configs) > 0 else -1
 
-        return configs, cur_model
+        return (
+            configs, 
+            cur_model,
+        )
 
-    def outputs(self) -> tuple[gr.State, gr.State]:
+    def init_load_outputs(self) -> tuple[gr.State, gr.State]:
         return (
             self.configs,
             self.cur_model,

@@ -13,7 +13,7 @@ class State_TTS(State_AIBase[TTSConfig]):
     def __init__(self):
         super().__init__(TTSConfig)
 
-    def load_to_outputs(self) -> tuple[list[TTSConfig], int]:
+    def init_load(self) -> tuple[list[TTSConfig], int]:
         configs: list[TTSConfig] = []
 
         # load all configs

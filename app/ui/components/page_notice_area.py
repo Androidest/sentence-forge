@@ -27,45 +27,59 @@ class PageNoticeArea:
         self.message = gr.Markdown(scale=0, elem_id="tip-msg")
         self.src_selector = gr.Markdown(scale=0, elem_id="tip-src")
 
-        self.register_events()
+        self.register_rendering_events(state_lesson)
 
-    def register_events(self):
-        self.state_lesson.m_is_passed.change(
-            self.on_change_is_passed,
-            inputs=[self.state_lesson.m_is_passed],
+    def register_rendering_events(
+        self, 
+        state_lesson: State_Lesson
+    ):
+
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_is_passed,
             outputs=[self.message, self.src_selector],
+        )
+        state_lesson.m_is_passed.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        self.state_lesson.m_page.change(
-            self.on_change_page,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_page,
             outputs=[self.src_selector],
+        )
+        state_lesson.m_page.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
     def on_change_is_passed(
         self,
-        m_is_passed: bool,
+        meta: Meta,
+        sheet: Sheet,
     ) -> dict:
 
+        is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
         return (
-            gr.update(value=self.get_passed_msg(), visible=m_is_passed),
-            gr.update(visible=m_is_passed),
+            gr.update(value=self.get_passed_msg(), visible=is_passed),
+            gr.update(visible=is_passed),
         )
 
     def on_change_page(
         self,
-        cur_meta: Meta,
-        cur_sheet: Sheet,
+        meta: Meta,
+        sheet: Sheet,
     ) -> dict:
 
-        if not cur_meta:
+        if not meta:
             return gr.skip()        
 
-        return gr.update(value=cur_sheet[cur_meta.progress_idx, "SRC"])
+        return gr.update(value=sheet[meta.progress_idx, "SRC"])
 
     @staticmethod
     def format_error(msg: str) -> str:

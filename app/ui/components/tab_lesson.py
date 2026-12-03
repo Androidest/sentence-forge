@@ -2,6 +2,7 @@ import gradio as gr
 
 from app.ui.dialogs.confirm_dialog import ConfirmDialog
 from app.ui.models.meta import Meta
+from app.utils.sheet import Sheet
 from app.ui.states.state_tts import State_TTS
 from app.ui.states.state_lesson import State_Lesson
 from app.ui.components.tab_lesson_list import Tab_Lesson_List
@@ -24,14 +25,14 @@ class Tab_Lesson:
         with gr.Tab("Lessons"):
 
             # display the list of lessons
-            with gr.Column(scale=0, visible=False) as lesson_list:
+            with gr.Column(scale=0, visible=False) as self.lesson_list:
                 Tab_Lesson_List(
                     state_lesson, 
                     gen_lesson_dialog
                 )
 
             # display the selected lesson
-            with gr.Column(scale=0, visible=False) as lesson_chosen:
+            with gr.Column(scale=0, visible=False) as self.lesson_chosen:
                 Tab_Lesson_Chosen(
                     state_lesson, 
                     state_tts, 
@@ -39,23 +40,36 @@ class Tab_Lesson:
                     lesson_gen_info_dialog,
                 )
 
-            # switch event
-            state_lesson.cur_meta.change(
-                self.on_change_cur_meta,
-                inputs=[state_lesson.cur_meta],
-                outputs=[lesson_list, lesson_chosen],
-                show_progress="hidden",
-                queue=False,
-            )
+        self.register_rendering_events(state_lesson)
 
-    def on_change_cur_meta(
+    def register_rendering_events(
         self,
-        cur_meta: Meta,
+        state_lesson: State_Lesson,
+    ):
+        # switch event
+        # for the first update when choose 
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_has_lesson_chosen,
+            outputs=[self.lesson_list, self.lesson_chosen],
+        )
+        # for partial update
+        state_lesson.has_lesson_chosen.change(
+            fn=fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
+            show_progress="hidden",
+            queue=False,
+        )
+
+    def on_change_has_lesson_chosen(
+        self,
+        meta: Meta,
+        sheet: Sheet,
     ) -> tuple:
         """
         Switch between the `Chosen` and the `List`
         """
-        is_chosen = cur_meta != None
+        is_chosen = meta != None
         return (
             gr.update(visible=not is_chosen),
             gr.update(visible=is_chosen),

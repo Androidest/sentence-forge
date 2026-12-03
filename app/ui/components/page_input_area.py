@@ -12,16 +12,17 @@ class PageInputArea:
         self.controller = None
 
         @gr.render(show_progress="hidden", queue=False,
-            triggers=[state_lesson.m_page.change], 
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.m_is_passed])
-        def render_lesson_content(meta: Meta, sheet: Sheet, is_passed: bool):
-            if not meta:
+            triggers=[state_lesson.m_page.change, state_lesson.cur_sheet.change], 
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
+        def render_lesson_content(meta: Meta, sheet: Sheet):
+            if not sheet:
                 return
             
             words: list[str] = []
             all: list[str] = []
             input_boxes: list[gr.Textbox] = []
             src = sheet[meta.progress_idx, "SRC"]
+            is_passed = state_lesson.is_phrase_passed(meta, meta.progress_idx)
 
             with gr.Column(elem_classes=["lesson-content"]):
                 with gr.Row(elem_classes=["phrase-src"]):

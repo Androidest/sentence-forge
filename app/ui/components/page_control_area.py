@@ -87,34 +87,51 @@ class PageControlArea:
         self,
         state_lesson: State_Lesson,
     ):
-        state_lesson.m_name.change(
-            self.on_change_m_name,
-            inputs=[state_lesson.m_name],
+
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_name,
             outputs=[self.info_btn_wrapper, self.fav_toggle_btn, self.fav_del_btn],
-            show_progress="hidden",
-            queue=False,
         )
-
-        state_lesson.m_is_favourite.change(
-            self.on_change_m_is_favourite,
-            inputs=[state_lesson.m_is_favourite],
-            outputs=[self.fav_toggle_btn],
-            show_progress="hidden",
-            queue=False,
-        )
-
-        state_lesson.m_page.change(
-            self.on_change_m_page,
+        state_lesson.m_name.change(
+            fn,
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
-            outputs=[self.prev_btn, self.next_btn, self.audio_out, self.read, self.regenerate_read],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        state_lesson.m_is_passed.change(
-            self.on_change_m_is_passed,
-            inputs=[state_lesson.m_is_passed],
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_is_favourite,
+            outputs=[self.fav_toggle_btn],
+        )
+        state_lesson.m_is_favourite.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
+            show_progress="hidden",
+            queue=False,
+        )
+
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_page,
+            outputs=[self.prev_btn, self.next_btn, self.audio_out, self.read, self.regenerate_read],
+        )
+        state_lesson.m_page.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
+            show_progress="hidden",
+            queue=False,
+        )
+
+        fn, outputs = state_lesson.add_choose_lesson_event(
+            fn=self.on_change_m_is_passed,
             outputs=[self.audio_ctrl_panel],
+        )
+        state_lesson.m_is_passed.change(
+            fn,
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
@@ -136,7 +153,7 @@ class PageControlArea:
                 danger=True,
                 confirm_fn=self.on_delete_favourite, 
                 confirm_inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
-                confirm_outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet]
+                confirm_outputs=[*state_lesson.update_meta_outputs(), state_lesson.pending_uppdate_meta, state_lesson.cur_sheet]
             ),
         )
 
@@ -150,7 +167,7 @@ class PageControlArea:
         self.restart.click(
             self.on_click_restart, 
             inputs=[state_lesson.cur_meta], 
-            outputs=[*state_lesson.meta_subs_outputs()],
+            outputs=[*state_lesson.update_meta_outputs()],
             show_progress="hidden",
         )
 
@@ -158,13 +175,13 @@ class PageControlArea:
         self.prev_btn.click(
             self.on_click_prev, 
             inputs=[state_lesson.cur_meta], 
-            outputs=[*state_lesson.meta_subs_outputs()],
+            outputs=[*state_lesson.update_meta_outputs()],
             show_progress="hidden",
         )
         self.next_btn.click(
             self.on_click_next, 
             inputs=[state_lesson.cur_meta], 
-            outputs=[*state_lesson.meta_subs_outputs()],
+            outputs=[*state_lesson.update_meta_outputs()],
             show_progress="hidden",
         )
 
@@ -172,7 +189,8 @@ class PageControlArea:
         self.fav_toggle_btn.click(
             self.on_click_favourite_origin, 
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.pending_uppdate_meta], 
-            outputs=[*state_lesson.meta_subs_outputs(), state_lesson.pending_uppdate_meta]
+            outputs=[*state_lesson.update_meta_outputs(), state_lesson.pending_uppdate_meta],
+            show_progress="hidden",
         )
 
         # ======= audio ========
@@ -216,7 +234,7 @@ class PageControlArea:
         inputs=[state_lesson.cur_meta, state_lesson.m_is_passed, *input_boxes]
         outputs=[
             self.notice_area.message, 
-            *state_lesson.meta_subs_outputs(), 
+            *state_lesson.update_meta_outputs(), 
         ]
 
         for tb in input_boxes:
@@ -236,31 +254,35 @@ class PageControlArea:
 
     def on_change_m_name(
         self, 
-        m_name: str
-    ): 
+        meta: Meta,
+        sheet: Sheet,
+    ):  
+        is_fav_lesson = meta.name == FAV_LESSON
         return (
-            gr.update(visible=m_name != FAV_LESSON),
-            gr.update(visible=m_name != FAV_LESSON),
-            gr.update(visible=m_name == FAV_LESSON),
+            gr.update(visible=not is_fav_lesson),
+            gr.update(visible=not is_fav_lesson),
+            gr.update(visible=is_fav_lesson),
         )
 
     def on_change_m_is_favourite(
         self, 
-        m_is_favourite: bool,
+        meta: Meta,
+        sheet: Sheet,
     ): 
-        return gr.update(elem_classes="favourite-on" if m_is_favourite else "favourite-off")
+        is_favourite = self.state_lesson.is_phrase_favourite(meta, meta.progress_idx)
+        return gr.update(elem_classes="favourite-on" if is_favourite else "favourite-off")
 
     def on_change_m_page(
         self, 
-        cur_meta: Meta,
-        cur_sheet: Sheet,
+        meta: Meta,
+        sheet: Sheet,
     ): 
-        if not cur_meta:
+        if not meta:
             return gr.skip()
         
         return (
-            gr.update(interactive=cur_meta.progress_idx > 0), # prev_btn, 
-            gr.update(interactive=cur_meta.progress_idx < len(cur_sheet)-1), # next_btn
+            gr.update(interactive=meta.progress_idx > 0), # prev_btn, 
+            gr.update(interactive=meta.progress_idx < len(sheet)-1), # next_btn
             None, # audio_out
             gr.update(interactive=True), # read
             gr.update(interactive=False), # regenerate_read
@@ -268,9 +290,11 @@ class PageControlArea:
 
     def on_change_m_is_passed(
         self, 
-        m_is_passed: bool,
+        meta: Meta,
+        sheet: Sheet,
     ): 
-        return gr.update(visible=m_is_passed)
+        is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
+        return gr.update(visible=is_passed)
 
     # endregion Rendering Events
     
@@ -282,21 +306,21 @@ class PageControlArea:
     ):
         self.state_lesson.reset_meta(meta)
         meta = self.state_lesson.save_meta(meta)
-        return self.state_lesson.meta_subs_refresh(meta)
+        return self.state_lesson.update_meta(meta)
 
     def on_click_prev(
         self, 
-        cur_meta: Meta
+        meta: Meta
     ):
-        cur_meta = self.state_lesson.save_meta(cur_meta, progress_idx=cur_meta.progress_idx - 1)
-        return self.state_lesson.meta_subs_refresh(cur_meta) 
+        meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx - 1)
+        return self.state_lesson.update_meta(meta) 
 
     def on_click_next(
         self, 
-        cur_meta: Meta
+        meta: Meta
     ):
-        cur_meta = self.state_lesson.save_meta(cur_meta, progress_idx=cur_meta.progress_idx + 1)
-        return self.state_lesson.meta_subs_refresh(cur_meta)
+        meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
+        return self.state_lesson.update_meta(meta)
 
     def on_click_favourite_origin(
         self, 
@@ -322,7 +346,7 @@ class PageControlArea:
 
         pendind_update_meta = (*pendind_update_meta, FAV_LESSON)
         return (
-            *self.state_lesson.meta_subs_refresh(origin_meta), 
+            *self.state_lesson.update_meta(origin_meta), 
             pendind_update_meta,
         )
 
@@ -343,7 +367,7 @@ class PageControlArea:
             pendind_update_meta = (*pendind_update_meta, pending_origin)
 
         return (
-            *self.state_lesson.meta_subs_refresh(fav_meta), 
+            *self.state_lesson.update_meta(fav_meta), 
             pendind_update_meta, 
             fav_sheet,
         )
@@ -351,7 +375,7 @@ class PageControlArea:
     async def on_click_read(
         self,
         regenerate: bool,
-        cur_meta: Meta,
+        meta: Meta,
         cur_sheet: Sheet,
         tts_configs: list[TTSConfig],
         cur_model: int,
@@ -367,7 +391,7 @@ class PageControlArea:
             gr.Warning("Currently, no TTS model is selected!")
             return
 
-        src_sentence = cur_sheet[cur_meta.progress_idx, "SRC"]
+        src_sentence = cur_sheet[meta.progress_idx, "SRC"]
         print(f"Reading: {src_sentence}")
 
         model_config = tts_configs[cur_model]
@@ -449,7 +473,7 @@ class PageControlArea:
 
         return (
             gr.update(value=message, visible=message!=""),
-            *self.state_lesson.meta_subs_refresh(new_meta), 
+            *self.state_lesson.update_meta(new_meta), 
         )
 
     async def on_click_hint(

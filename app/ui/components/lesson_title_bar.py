@@ -193,7 +193,7 @@ class LessonTitleBar:
             cur_sheet, 
             new_metas,
             *self.state_lesson.meta_subs_refresh(new_meta), 
-            gr.update(visible=False),
+            gr.update(value=""),
         )
 
     def on_exit_lesson(

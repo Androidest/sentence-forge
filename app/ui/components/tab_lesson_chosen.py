@@ -89,9 +89,7 @@ class Tab_Lesson_Chosen:
         meta: Meta,
         sheet: Sheet,
     ) -> tuple:
-        if not meta:
-            return gr.skip()
-        
+
         progress_idx = meta.progress_idx
 
         display_1 = sheet[progress_idx, "DIS_1"]

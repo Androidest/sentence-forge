@@ -24,7 +24,7 @@ class PageNoticeArea:
             with gr.Column(scale=0, min_width=100):
                 gr.HTML(f"<div class='tip-bubble tip-correct'>correct</div>")
 
-        self.message = gr.Markdown(scale=0, elem_id="tip-msg")
+        self.message = gr.Markdown(scale=0, elem_id="tip-msg", visible=True)
         self.src_selector = gr.Markdown(scale=0, elem_id="tip-src")
 
         self.register_rendering_events()
@@ -32,8 +32,12 @@ class PageNoticeArea:
     def register_rendering_events(self):
 
         fn, outputs = self.state_lesson.add_choose_lesson_event(
-            fn=self.on_change_is_passed,
+            fn=self.on_change_page_or_is_passed,
             outputs=[self.message, self.src_selector],
+        )
+        self.state_lesson.add_switch_page_event(
+            fn,
+            outputs=outputs,
         )
         self.state_lesson.m_is_passed.change(
             fn,
@@ -43,37 +47,16 @@ class PageNoticeArea:
             queue=False,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
-            fn=self.on_change_page,
-            outputs=[self.src_selector],
-        )
-        self.state_lesson.add_switch_page_event(
-            fn,
-            outputs=outputs,
-        )
-
-    def on_change_is_passed(
+    def on_change_page_or_is_passed(
         self,
         meta: Meta,
         sheet: Sheet,
     ) -> dict:
-
         is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
         return (
-            gr.update(value=self.get_passed_msg(), visible=is_passed),
-            gr.update(visible=is_passed),
+            gr.update(value=self.get_passed_msg() if is_passed else ""),
+            gr.update(value=sheet[meta.progress_idx, "SRC"], visible=is_passed),
         )
-
-    def on_change_page(
-        self,
-        meta: Meta,
-        sheet: Sheet,
-    ) -> dict:
-
-        if not meta:
-            return gr.skip()        
-
-        return gr.update(value=sheet[meta.progress_idx, "SRC"])
 
     @staticmethod
     def format_error(msg: str) -> str:

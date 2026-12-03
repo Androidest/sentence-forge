@@ -262,6 +262,8 @@ class State_Lesson:
         return (
             meta,
             meta.progress_idx + 1,
+            self.is_phrase_passed(meta, meta.progress_idx),
+            self.is_phrase_favourite(meta, meta.progress_idx),
             *output_vals,
         )
 
@@ -269,6 +271,8 @@ class State_Lesson:
         return (
             self.cur_meta,
             self.m_page,
+            self.m_is_passed,
+            self.m_is_favourite,
             *self._switch_page_outputs,
         )
 

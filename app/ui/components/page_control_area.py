@@ -106,7 +106,13 @@ class PageControlArea:
 
         fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_m_page,
-            outputs=[self.prev_btn, self.next_btn, self.audio_out, self.read, self.regenerate_read],
+            outputs=[
+                self.prev_btn, 
+                self.next_btn, 
+                self.audio_out, 
+                self.read, 
+                self.regenerate_read,
+            ],
         )
         self.state_lesson.add_switch_page_event(
             fn=fn,
@@ -150,8 +156,11 @@ class PageControlArea:
         # ========= restart ========
         self.restart.click(
             self.on_click_restart, 
-            inputs=[self.state_lesson.cur_meta], 
-            outputs=[*self.state_lesson.update_meta_outputs()],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet], 
+            outputs=[
+                *self.state_lesson.update_meta_outputs(),
+                *self.state_lesson.switch_page_outputs(),
+            ],
             show_progress="hidden",
         )
 
@@ -214,9 +223,10 @@ class PageControlArea:
 
         # submit events
         submit_fn = partial(self.on_click_submit, words)
-        inputs=[self.state_lesson.cur_meta, self.state_lesson.m_is_passed, *input_boxes]
+        inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, *input_boxes]
         outputs=[
             self.notice_area.message, 
+            *self.state_lesson.switch_page_outputs(), 
             *self.state_lesson.update_meta_outputs(), 
         ]
 
@@ -225,12 +235,14 @@ class PageControlArea:
                 submit_fn, 
                 inputs=inputs, 
                 outputs=outputs,
+                show_progress="hidden",
             )
             
         self.submit_btn.click(
             submit_fn,
             inputs=inputs, 
             outputs=outputs,
+            show_progress="hidden",
         )
 
     # region Rendering Events
@@ -260,9 +272,6 @@ class PageControlArea:
         meta: Meta,
         sheet: Sheet,
     ): 
-        if not meta:
-            return gr.skip()
-        
         return (
             gr.update(interactive=meta.progress_idx > 0), # prev_btn, 
             gr.update(interactive=meta.progress_idx < len(sheet)-1), # next_btn
@@ -285,11 +294,15 @@ class PageControlArea:
 
     def on_click_restart(
         self, 
-        meta: Meta
+        meta: Meta,
+        sheet: Sheet,
     ):
         self.state_lesson.reset_meta(meta)
         meta = self.state_lesson.save_meta(meta)
-        return self.state_lesson.update_meta(meta)
+        return (
+            *self.state_lesson.update_meta(meta),
+            *self.state_lesson.switch_page(meta, sheet)
+        )
  
     def on_switch_page(
         self, 
@@ -411,7 +424,7 @@ class PageControlArea:
         self, 
         words: list[str], 
         meta: Meta, 
-        is_passed: bool, 
+        sheet: Sheet,
         *inputs
     ):
         message = ""
@@ -440,18 +453,24 @@ class PageControlArea:
                 message += PageNoticeArea.format_error(msg=f"{incorrect_count} words are incorrect.")
 
         new_meta = meta
+        switch_page_outs = [ gr.skip() for _ in self.state_lesson.switch_page_outputs() ]
+        update_meta_outs = [ gr.skip() for _ in self.state_lesson.update_meta_outputs() ]
         if message == "":
             message = PageNoticeArea.get_passed_msg()
+            is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
             if is_passed:
                 # If this page is already passed, this `submit` will switch to the next page.  
                 new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
+                switch_page_outs = self.state_lesson.switch_page(new_meta, sheet)
             else:
                 self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
                 new_meta = self.state_lesson.save_meta(meta)
+                update_meta_outs = self.state_lesson.update_meta(new_meta)
 
         return (
             gr.update(value=message, visible=message!=""),
-            *self.state_lesson.update_meta(new_meta), 
+            *switch_page_outs, 
+            *update_meta_outs, 
         )
 
     async def on_click_hint(

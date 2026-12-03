@@ -55,10 +55,7 @@ class ProgressBarLesson:
         meta: Meta,
         sheet: Sheet,
     ) -> dict:
-
-        if not meta:
-            return gr.skip()
-
+            
         # update page_percent only
         total = meta.total if meta.total > 0 else -1
         self.page_percent = max((meta.progress_idx + 1) / total * 100, 0)

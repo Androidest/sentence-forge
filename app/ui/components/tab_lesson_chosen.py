@@ -48,35 +48,29 @@ class Tab_Lesson_Chosen:
             )
             input_area.set_controler(control_area)
             
-        self.register_rendering_events(state_lesson)
+        self.register_rendering_events()
 
-    def register_rendering_events(
-        self, 
-        state_lesson: State_Lesson
-    ):
+    def register_rendering_events(self):
 
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_sheet,
             outputs=[self.empty_content, self.lesson_content],
         )
-        state_lesson.cur_sheet.change(
+        self.state_lesson.cur_sheet.change(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_page,
             outputs=[self.display_lang_1, self.display_lang_2],
         )
-        state_lesson.m_page.change(
+        self.state_lesson.add_switch_page_event(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
             outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
 
     def on_change_sheet(

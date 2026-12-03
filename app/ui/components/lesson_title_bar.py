@@ -37,15 +37,12 @@ class LessonTitleBar:
             # delete lesson button
             self.del_btn = gr.Button("⛔", scale=0, elem_classes=["lesson-delete-btn"])
 
-        self.register_rendering_events(state_lesson)
-        self.register_events(state_lesson)
-        self.register_dialogs(state_lesson)
+        self.register_rendering_events()
+        self.register_dialogs()
+        self.state_lesson.add_event_register_fn(self.register_events)
 
-    def register_rendering_events(
-        self,
-        state_lesson: State_Lesson,
-    ):
-        fn, outputs = state_lesson.add_choose_lesson_event(
+    def register_rendering_events(self):
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_m_name,
             outputs=[
                 self.c_name,
@@ -56,69 +53,60 @@ class LessonTitleBar:
                 self.del_btn,
             ],
         )
-        state_lesson.m_name.change(
+        self.state_lesson.m_name.change(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
     
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_m_page,
             outputs=[self.c_page],
         )
-        state_lesson.m_page.change(
+        self.state_lesson.add_switch_page_event(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
             outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
 
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_m_correct_count,
             outputs=[self.c_passed],
         )
-        state_lesson.m_correct_count.change(
+        self.state_lesson.m_correct_count.change(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_m_favourite_count,
             outputs=[self.c_favourite],
         )
-        state_lesson.m_favourite_count.change(
+        self.state_lesson.m_favourite_count.change(
             fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
             queue=False,
         )
 
-    def register_events(
-        self, 
-        state_lesson: State_Lesson
-    ):
+    def register_events(self):
         self.exit_btn.click(
             self.on_exit_lesson, 
-            inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta], 
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.metas, self.state_lesson.pending_uppdate_meta], 
             outputs=[
-                state_lesson.metas, 
-                state_lesson.pending_uppdate_meta,
-                *state_lesson.exit_lesson_outputs(),
+                self.state_lesson.metas, 
+                self.state_lesson.pending_uppdate_meta,
+                *self.state_lesson.exit_lesson_outputs(),
             ],
             show_progress="hidden",
         )
 
-    def register_dialogs(
-        self,
-        state_lesson: State_Lesson,
-    ):
+    def register_dialogs(self):
 
         # for rename button
         self.confirm_dialog.attach(
@@ -130,15 +118,15 @@ class LessonTitleBar:
                 cancel_text="Cancel",
                 danger=True,
                 confirm_fn=self.on_rename_lesson, 
-                confirm_inputs=[state_lesson.cur_meta, state_lesson.cur_sheet, state_lesson.metas],
+                confirm_inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, self.state_lesson.metas],
                 confirm_outputs=[
-                    state_lesson.cur_sheet, 
-                    state_lesson.metas,
-                    *state_lesson.update_meta_outputs(),
+                    self.state_lesson.cur_sheet, 
+                    self.state_lesson.metas,
+                    *self.state_lesson.update_meta_outputs(),
                     self.confirm_dialog.error,
                 ], 
             ),
-            inputs=[state_lesson.cur_meta],
+            inputs=[self.state_lesson.cur_meta],
         )
 
         # for delete button
@@ -150,14 +138,14 @@ class LessonTitleBar:
                 cancel_text="Cancel",
                 danger=True,
                 confirm_fn=self.on_delete_lesson, 
-                confirm_inputs=[state_lesson.cur_meta, state_lesson.metas, state_lesson.pending_uppdate_meta],
+                confirm_inputs=[self.state_lesson.cur_meta, self.state_lesson.metas, self.state_lesson.pending_uppdate_meta],
                 confirm_outputs=[
-                    state_lesson.metas, 
-                    state_lesson.pending_uppdate_meta,
-                    *state_lesson.exit_lesson_outputs(),
+                    self.state_lesson.metas, 
+                    self.state_lesson.pending_uppdate_meta,
+                    *self.state_lesson.exit_lesson_outputs(),
                 ], 
             ),
-            inputs=[state_lesson.cur_meta],
+            inputs=[self.state_lesson.cur_meta],
         )
 
     # region Rendering events

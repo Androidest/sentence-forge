@@ -1,5 +1,4 @@
 import gradio as gr
-from functools import partial
 
 from app.ui.states.state_llm import State_LLM
 from app.ui.states.state_tts import State_TTS
@@ -18,14 +17,14 @@ class UIService:
         with gr.Blocks(fill_height=True, title="Sentence Forge", ) as self.body:
 
             # State Manages
-            state_llm = State_LLM()
-            state_tts = State_TTS()
-            state_lesson = State_Lesson()
+            self.state_llm = State_LLM()
+            self.state_tts = State_TTS()
+            self.state_lesson = State_Lesson()
 
             # popup dialogs
             confirm_dialog = ConfirmDialog()
-            gen_lesson_dialog = GenLessonDialog(state_lesson=state_lesson, state_llm=state_llm)
-            lesson_gen_info_dialog = LessonGenInfoDialog(state_lesson=state_lesson)
+            gen_lesson_dialog = GenLessonDialog(state_lesson=self.state_lesson, state_llm=self.state_llm)
+            lesson_gen_info_dialog = LessonGenInfoDialog(state_lesson=self.state_lesson)
 
             # Header
             with gr.Row():
@@ -43,63 +42,59 @@ class UIService:
             # Tabs
             with gr.Row():
                 Tab_Lesson(
-                    state_lesson, 
-                    state_tts, 
+                    self.state_lesson, 
+                    self.state_tts, 
                     confirm_dialog, 
                     gen_lesson_dialog, 
                     lesson_gen_info_dialog,
                 )
                 Tab_AI(
-                    state_llm, 
-                    state_tts,
+                    self.state_llm, 
+                    self.state_tts,
                     confirm_dialog
                 )
 
-            self.register_events(state_lesson, state_llm, state_tts)
+            self.register_events()
+            self.state_lesson.execute_event_register_fns()
 
-    def register_events(
-        self,
-        state_lesson: State_Lesson,
-        state_llm: State_Lesson,
-        state_tts: State_TTS,
-    ):
+    def register_events(self):
 
         # On load
         self.body.load(
-            partial(self.on_load, state_lesson, state_llm, state_tts),
-            outputs=self.on_load_outputs(state_lesson, state_llm, state_tts),
+            self.on_load,
+            outputs=self.on_load_outputs(),
             show_progress="hidden",
         )
 
         # current LLM
-        state_llm.cur_model.change(
+        self.state_llm.cur_model.change(
             self.on_change_cur_model,
-            inputs=[state_llm.cur_model, state_llm.configs],
+            inputs=[self.state_llm.cur_model, self.state_llm.configs],
             outputs=[self.chosen_llm],
             show_progress="hidden",
             queue=False,
         )
 
-        state_llm.configs.change(
+        self.state_llm.configs.change(
             self.on_change_cur_model,
-            inputs=[state_llm.cur_model, state_llm.configs],
+            inputs=[self.state_llm.cur_model, self.state_llm.configs],
             outputs=[self.chosen_llm],
             show_progress="hidden",
             queue=False,
         )
 
         # current TTS
-        state_tts.cur_model.change(
+        self.state_tts.cur_model.change(
             self.on_change_cur_model,
-            inputs=[state_tts.cur_model, state_tts.configs],
+            inputs=[self.state_tts.cur_model, self.state_tts.configs],
             outputs=[self.chosen_tts],
             show_progress="hidden",
             queue=False,
         )
 
-        state_tts.configs.change(
+        self.state_tts.configs.change(
             self.on_change_cur_model,
-            inputs=[state_tts.cur_model, state_tts.configs],
+            inputs=[self.state_tts.cur_model, self.state_tts.configs],
             outputs=[self.chosen_tts],
             show_progress="hidden",
             queue=False,
@@ -107,30 +102,20 @@ class UIService:
 
     # region events
 
-    def on_load(
-        self,
-        state_lesson: State_Lesson,
-        state_llm: State_Lesson,
-        state_tts: State_TTS,
-    ):
+    def on_load(self):
         outs = (
-            *state_lesson.init_load(),
-            *state_llm.init_load(),
-            *state_tts.init_load(),
+            *self.state_lesson.init_load(),
+            *self.state_llm.init_load(),
+            *self.state_tts.init_load(),
         )
         print("Loading Finished")
         return outs
 
-    def on_load_outputs(
-        self,
-        state_lesson: State_Lesson,
-        state_llm: State_Lesson,
-        state_tts: State_TTS,
-    ):
+    def on_load_outputs(self):
         return ( 
-            *state_lesson.init_load_outputs(),
-            *state_llm.init_load_outputs(),
-            *state_tts.init_load_outputs(),
+            *self.state_lesson.init_load_outputs(),
+            *self.state_llm.init_load_outputs(),
+            *self.state_tts.init_load_outputs(),
         )
 
     def on_change_cur_model(

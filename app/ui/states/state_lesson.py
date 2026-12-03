@@ -42,9 +42,19 @@ class State_Lesson:
         self.m_correct_count = gr.State(value=None)
         self.m_favourite_count = gr.State(value=None)
 
+        # register functions
+        self._event_register_fns: list[Callable] = []
+
+        # for choose lesson events
         self._choose_lesson_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
         self._choose_lesson_outputs: list[gr.Component] = []
-   
+
+        # for switch page events
+        self._switch_page_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
+        self._switch_page_outputs: list[gr.Component] = []
+    
+    # region Initial loading Event
+    
     def init_load(self) -> tuple:
         metas: dict[str, Meta] = {} # lessons meta
         if PATH_LESSONS.exists():
@@ -74,62 +84,10 @@ class State_Lesson:
             self.cache,
             *self.choose_lesson_outputs(),
         )
+    
+    # endregion Initial loading Event
 
-    def add_choose_lesson_event(
-        self,
-        fn: Callable[[Meta, Sheet], tuple[any]],
-        outputs: list[gr.Component],
-    ):
-        param_count = len(inspect.signature(fn).parameters.values())
-        if param_count != 2:
-            raise ValueError(f"The give function `{fn}` has {param_count} parameters, but requires 2!")
-        
-        if isinstance(outputs, tuple):
-            outputs = list(outputs)
-        if not isinstance(outputs, list):
-            outputs = [outputs]
-
-        self._choose_lesson_fns.append(fn)
-        self._choose_lesson_outputs.extend(outputs)
-        return fn, outputs
-
-    def chosse_lesson(
-        self,
-        meta: Meta = None,
-    ) -> tuple:
-
-        if not meta:
-            return (
-                None,
-                None,
-                False,
-                *[gr.skip() for _ in self._choose_lesson_outputs],
-            )
-        
-        sheet = self.load_sheet(meta.name)
-
-        output_vals = []
-        for fn in self._choose_lesson_fns:
-            outs = fn(meta, sheet)
-            if not isinstance(outs, tuple):
-                output_vals.append(outs)
-            else:
-                output_vals.extend(outs)
-
-        return (
-            meta,
-            sheet,
-            True,
-            *output_vals,
-        )
-
-    def choose_lesson_outputs(self):
-        return (
-            self.cur_meta,
-            self.cur_sheet,
-            self.has_lesson_chosen,
-            *self._choose_lesson_outputs,
-        )
+    # region Update Meta Event
 
     def update_meta(self, meta:Meta):
         return (
@@ -152,7 +110,11 @@ class State_Lesson:
             self.m_correct_count,
             self.m_favourite_count,
         )
+    
+    # endregion Update Meta Event
  
+    # region Exit lesson Event
+
     def exit_lesson(self):
         return (
             None,
@@ -166,6 +128,151 @@ class State_Lesson:
             self.cur_sheet,
             self.has_lesson_chosen,
         )
+
+    # endregion Exit lesson Event
+
+    # region Event Managing Base
+
+    def add_event_register_fn(
+        self,
+        fn=Callable,
+    ):
+        self._event_register_fns.append(fn)
+
+    def execute_event_register_fns(self):
+        for fn in self._event_register_fns:
+            fn()
+
+    def _add_event_base(
+        self,
+        fn_list: list[Callable[[Meta, Sheet], tuple[any]]],
+        output_list: list[gr.Component],
+        fn: Callable[[Meta, Sheet], tuple[any]],
+        outputs: list[gr.Component],
+    ):
+        param_count = len(inspect.signature(fn).parameters.values())
+        if param_count != 2:
+            raise ValueError(f"The give function `{fn}` has {param_count} parameters, but requires 2!")
+        
+        if isinstance(outputs, tuple):
+            outputs = list(outputs)
+        if not isinstance(outputs, list):
+            outputs = [outputs]
+
+        fn_list.append(fn)
+        output_list.extend(outputs)
+        return fn, outputs
+
+    def _trigger_event_base(
+        self,
+        fn_list: list[Callable[[Meta, Sheet], tuple[any]]],
+        meta: Meta,
+        sheet: Sheet,
+    ) -> list[any]:
+        
+        output_vals = []
+        for fn in fn_list:
+            outs = fn(meta, sheet)
+            if not isinstance(outs, tuple):
+                output_vals.append(outs)
+            else:
+                output_vals.extend(outs)
+        return output_vals
+
+    # endregion Event Managing Base
+    
+    # region Choose Lesson event managing
+
+    def add_choose_lesson_event(
+        self,
+        fn: Callable[[Meta, Sheet], tuple[any]],
+        outputs: list[gr.Component],
+    ):
+        self._add_event_base(
+            fn_list=self._choose_lesson_fns,
+            output_list=self._choose_lesson_outputs,
+            fn=fn,
+            outputs=outputs,
+        )
+        return fn, outputs
+
+    def chosse_lesson(
+        self,
+        meta: Meta = None,
+    ) -> tuple:
+
+        if not meta:
+            return (
+                None,
+                None,
+                False,
+                *[gr.skip() for _ in self._choose_lesson_outputs],
+            )
+        
+        sheet = self.load_sheet(meta.name)
+        output_vals = self._trigger_event_base(
+            fn_list=self._choose_lesson_fns,
+            meta=meta,
+            sheet=sheet,
+        )
+
+        return (
+            meta,
+            sheet,
+            True,
+            *output_vals,
+        )
+
+    def choose_lesson_outputs(self):
+        return (
+            self.cur_meta,
+            self.cur_sheet,
+            self.has_lesson_chosen,
+            *self._choose_lesson_outputs,
+        )
+    
+    # endregion Choose Lesson event managing
+
+    # region Switch Page event managing
+
+    def add_switch_page_event(
+        self,
+        fn: Callable[[Meta, Sheet], tuple[any]],
+        outputs: list[gr.Component],
+    ):
+        self._add_event_base(
+            fn_list=self._switch_page_fns,
+            output_list=self._switch_page_outputs,
+            fn=fn,
+            outputs=outputs,
+        )
+        return fn, outputs
+
+    def switch_page(
+        self,
+        meta: Meta,
+        sheet: Sheet,
+    ) -> tuple:
+
+        output_vals = self._trigger_event_base(
+            fn_list=self._switch_page_fns,
+            meta=meta,
+            sheet=sheet,
+        )
+        return (
+            meta,
+            meta.progress_idx + 1,
+            *output_vals,
+        )
+
+    def switch_page_outputs(self):
+        return (
+            self.cur_meta,
+            self.m_page,
+            *self._switch_page_outputs,
+        )
+
+    # endregion Switch Page event managing
     
     # region Cache Management
 

@@ -67,7 +67,6 @@ class PageInputArea:
                             all.append(punctuation)
                     
                     self.controller.register_dynamic_events(
-                        state_lesson=state_lesson,
                         words=words,
                         input_boxes=input_boxes,
                     )

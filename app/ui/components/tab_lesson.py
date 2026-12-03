@@ -21,6 +21,8 @@ class Tab_Lesson:
         lesson_gen_info_dialog: LessonGenInfoDialog,
     ):
 
+        self.state_lesson = state_lesson
+        
         # only one is displayed at a time
         with gr.Tab("Lessons"):
 
@@ -40,22 +42,19 @@ class Tab_Lesson:
                     lesson_gen_info_dialog,
                 )
 
-        self.register_rendering_events(state_lesson)
+        self.register_rendering_events()
 
-    def register_rendering_events(
-        self,
-        state_lesson: State_Lesson,
-    ):
+    def register_rendering_events(self):
         # switch event
         # for the first update when choose 
-        fn, outputs = state_lesson.add_choose_lesson_event(
+        fn, outputs = self.state_lesson.add_choose_lesson_event(
             fn=self.on_change_has_lesson_chosen,
             outputs=[self.lesson_list, self.lesson_chosen],
         )
         # for partial update
-        state_lesson.has_lesson_chosen.change(
+        self.state_lesson.has_lesson_chosen.change(
             fn=fn,
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
             queue=False,

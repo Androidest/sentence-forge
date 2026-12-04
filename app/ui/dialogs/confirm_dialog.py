@@ -60,6 +60,7 @@ class ConfirmDialog:
                     inputs=inputs,
                     outputs=data.confirm_outputs,
                     show_progress="hidden",
+                    key="ConfirmDialog.confirm",
                 ).success(
                     fn=lambda error: gr.update(visible=error!=""),
                     inputs=[self.error],
@@ -71,6 +72,7 @@ class ConfirmDialog:
                     inputs=data.cancel_inputs,
                     outputs=data.cancel_outputs,
                     show_progress="hidden",
+                    key="ConfirmDialog.cancel",
                 ).success(
                     fn=lambda: gr.update(visible=False),
                     inputs=None,

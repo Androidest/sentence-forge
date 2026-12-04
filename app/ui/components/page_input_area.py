@@ -11,7 +11,7 @@ class PageInputArea:
     ):
         self.controller = None
 
-        @gr.render(show_progress="hidden", queue=False,
+        @gr.render(show_progress="hidden", queue=True, concurrency_id="submit_and_render", concurrency_limit=1,
             triggers=[state_lesson.m_page.change, state_lesson.cur_sheet.change], 
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
         def render_lesson_content(meta: Meta, sheet: Sheet):
@@ -65,7 +65,7 @@ class PageInputArea:
                         all.append(word)
                         if punctuation != "":
                             all.append(punctuation)
-                    
+
                     self.controller.register_dynamic_events(
                         words=words,
                         input_boxes=input_boxes,

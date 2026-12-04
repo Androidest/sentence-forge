@@ -219,6 +219,10 @@ class PageControlArea:
             inputs=[*input_boxes],
             outputs=[self.hint, *input_boxes],
             show_progress="hidden",
+            key="hint",
+            queue=True,
+            concurrency_id="submit_and_render",
+            concurrency_limit=1,
         )
 
         # submit events
@@ -230,12 +234,16 @@ class PageControlArea:
             *self.state_lesson.update_meta_outputs(), 
         ]
 
-        for tb in input_boxes:
+        for i, tb in enumerate(input_boxes):
             tb.submit(
                 submit_fn, 
                 inputs=inputs, 
                 outputs=outputs,
                 show_progress="hidden",
+                key=f"tb{i}_submit",
+                queue=True,
+                concurrency_id="submit_and_render",
+                concurrency_limit=1,
             )
             
         self.submit_btn.click(
@@ -243,6 +251,10 @@ class PageControlArea:
             inputs=inputs, 
             outputs=outputs,
             show_progress="hidden",
+            key="submit",
+            queue=True,
+            concurrency_id="submit_and_render",
+            concurrency_limit=1,
         )
 
     # region Rendering Events

@@ -101,7 +101,9 @@ class PageControlArea:
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
-            queue=False,
+            queue=True,
+            concurrency_id="m_is_favourite",
+            concurrency_limit=3,
         )
 
         fn, outputs = self.state_lesson.add_choose_lesson_event(
@@ -128,7 +130,9 @@ class PageControlArea:
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
             outputs=outputs,
             show_progress="hidden",
-            queue=False,
+            queue=True,
+            concurrency_id="m_is_passed",
+            concurrency_limit=3,
         )
 
     def register_dialogs(

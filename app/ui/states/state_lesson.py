@@ -93,7 +93,6 @@ class State_Lesson:
         return (
             meta,
             meta.name,
-            meta.progress_idx + 1,
             self.is_phrase_passed(meta, meta.progress_idx),
             self.is_phrase_favourite(meta, meta.progress_idx),
             f"{meta.correct_count} / {meta.total}",
@@ -104,7 +103,6 @@ class State_Lesson:
         return (
             self.cur_meta,
             self.m_name,
-            self.m_page,
             self.m_is_passed,
             self.m_is_favourite,
             self.m_correct_count,

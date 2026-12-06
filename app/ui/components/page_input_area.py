@@ -11,9 +11,10 @@ class PageInputArea:
     ):
         self.controller = None
 
-        @gr.render(show_progress="hidden", queue=True, concurrency_id="submit_and_render", concurrency_limit=1,
+        @gr.render(show_progress="hidden", queue=True, concurrency_id="submit_and_render", concurrency_limit=1, trigger_mode="always_last",
             triggers=[state_lesson.m_page.change, state_lesson.cur_sheet.change], 
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet])
+            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+        )
         def render_lesson_content(meta: Meta, sheet: Sheet):
             if not sheet:
                 return

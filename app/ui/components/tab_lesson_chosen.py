@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.utils.sheet import Sheet
 from app.ui.dialogs.confirm_dialog import ConfirmDialog
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
@@ -14,17 +15,18 @@ from app.ui.components.page_control_area import PageControlArea
 
 class Tab_Lesson_Chosen:
     def __init__(
-            self, 
-            state_lesson: State_Lesson, 
-            state_tts: State_TTS, 
-            confirm_dialog: ConfirmDialog, 
-            lesson_gen_info_dialog: LessonGenInfoDialog,
-        ):
+        self, 
+        em: EventManager,
+        state_lesson: State_Lesson, 
+        state_tts: State_TTS, 
+        confirm_dialog: ConfirmDialog, 
+        lesson_gen_info_dialog: LessonGenInfoDialog,
+    ):
 
         self.state_lesson = state_lesson
 
-        ProgressBarLesson(state_lesson)
-        LessonTitleBar(state_lesson, confirm_dialog)
+        ProgressBarLesson(em, state_lesson)
+        LessonTitleBar(em, state_lesson, confirm_dialog)
 
         # empty content
         with gr.Column(visible=False, scale=0) as self.empty_content:
@@ -37,9 +39,10 @@ class Tab_Lesson_Chosen:
             self.display_lang_1 = gr.Markdown(elem_classes=["phrase"], scale=0, min_width=10)
             self.display_lang_2 = gr.Markdown(elem_classes=["phrase"], scale=0, min_width=10)
 
-            input_area = PageInputArea(state_lesson)
-            notice_area = PageNoticeArea(state_lesson)
+            input_area = PageInputArea(em, state_lesson)
+            notice_area = PageNoticeArea(em, state_lesson)
             control_area = PageControlArea(
+                em=em, 
                 state_lesson=state_lesson, 
                 state_tts=state_tts, 
                 confirm_dialog=confirm_dialog,

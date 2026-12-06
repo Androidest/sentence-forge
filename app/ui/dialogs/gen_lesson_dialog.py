@@ -1,6 +1,7 @@
 import gradio as gr
 import asyncio
 
+from app.managers.event_manager import EventManager
 from app.ui.models.cache import Cache
 from app.ui.models.meta import Meta
 from app.ui.models.lesson_gen_params import LessonGenParams, LESSON_GEN_PARAMS_ORDER
@@ -14,7 +15,9 @@ from app.utils.types import Language, CEFRLevel, LANG_OPTIONS
 ERROR_TEMPLATE = "<span style='color: #e39696; font-size: 16px;'>{msg}</span>"
 
 class GenLessonDialog:
-    def __init__(self, state_lesson: State_Lesson, state_llm: State_LLM):
+    def __init__(self, 
+        em: EventManager,
+        state_lesson: State_Lesson, state_llm: State_LLM):
 
         self.state_lesson = state_lesson
         self.state_llm = state_llm

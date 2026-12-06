@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.states.state_lesson import (
     State_Lesson, 
     SORTING_OPTIONS, 
@@ -9,6 +10,7 @@ class SortBar:
 
     def __init__(
         self, 
+        em: EventManager,
         state_lesson: State_Lesson,
     ):
         self.state_lesson = state_lesson

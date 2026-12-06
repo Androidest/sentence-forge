@@ -42,9 +42,6 @@ class State_Lesson:
         self.m_correct_count = gr.State(value=None)
         self.m_favourite_count = gr.State(value=None)
 
-        # register functions
-        self._event_register_fns: list[Callable] = []
-
         # for choose lesson events
         self._choose_lesson_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
         self._choose_lesson_outputs: list[gr.Component] = []
@@ -130,16 +127,6 @@ class State_Lesson:
     # endregion Exit lesson Event
 
     # region Event Managing Base
-
-    def add_event_register_fn(
-        self,
-        fn=Callable,
-    ):
-        self._event_register_fns.append(fn)
-
-    def execute_event_register_fns(self):
-        for fn in self._event_register_fns:
-            fn()
 
     def _add_event_base(
         self,

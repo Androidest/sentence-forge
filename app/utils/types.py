@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Callable, Literal
 
 ProviderType = Literal[
     "openai", 
@@ -35,3 +35,12 @@ Language = Literal[
 LANG_OPTIONS = Literal["--", Language]
 
 SORTING_OPTIONS = Literal["Z → A", "A → Z", "latest", "oldest"]
+
+Event = Literal[
+    "meta-name", 
+    "meta-page", 
+    "meta-is_passed", 
+    "meta-is_favourite",
+    "meta-correct_count",
+    "meta-fav_count",
+]

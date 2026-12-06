@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.states.state_lesson import State_Lesson, Meta
 from app.utils.sheet import Sheet
 
@@ -10,6 +11,7 @@ PASSED_MSG = CORRECT_TEMPLATE.format(msg="🌟Well done!💯✅")
 class PageNoticeArea:
 
     def __init__(self, 
+        em: EventManager,
         state_lesson: State_Lesson,         
     ):
         self.state_lesson = state_lesson

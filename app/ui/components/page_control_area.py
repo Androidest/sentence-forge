@@ -3,6 +3,7 @@ import random
 import asyncio
 from functools import partial
 
+from app.managers.event_manager import EventManager
 from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
 from app.ui.dialogs.lesson_gen_info_dialog import LessonGenInfoDialog
 from app.ui.models.meta import Meta
@@ -16,13 +17,14 @@ from app.ui.components.page_notice_area import PageNoticeArea
 
 class PageControlArea:
     def __init__(
-            self, 
-            state_lesson: State_Lesson, 
-            state_tts: State_TTS, 
-            confirm_dialog: ConfirmDialog, 
-            lesson_gen_info_dialog: LessonGenInfoDialog,
-            notice_area: PageNoticeArea,
-        ):
+        self, 
+        em: EventManager,
+        state_lesson: State_Lesson, 
+        state_tts: State_TTS, 
+        confirm_dialog: ConfirmDialog, 
+        lesson_gen_info_dialog: LessonGenInfoDialog,
+        notice_area: PageNoticeArea,
+    ):
 
         self.state_tts = state_tts
         self.state_lesson = state_lesson
@@ -76,7 +78,7 @@ class PageControlArea:
             lesson_gen_info_dialog=lesson_gen_info_dialog, 
             confirm_dialog=confirm_dialog,
         )
-        self.state_lesson.add_event_register_fn(self.register_events)
+        em.add_event_register_fn(self.register_events)
 
     def register_rendering_events(self):
 

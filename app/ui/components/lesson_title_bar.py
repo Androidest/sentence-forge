@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
 from app.ui.models.meta import Meta
 from app.ui.states.state_lesson import State_Lesson, FAV_LESSON
@@ -9,6 +10,7 @@ class LessonTitleBar:
 
     def __init__(
         self,
+        em: EventManager,
         state_lesson: State_Lesson, 
         confirm_dialog: ConfirmDialog,
     ):
@@ -39,7 +41,7 @@ class LessonTitleBar:
 
         self.register_rendering_events()
         self.register_dialogs()
-        self.state_lesson.add_event_register_fn(self.register_events)
+        em.add_event_register_fn(self.register_events)
 
     def register_rendering_events(self):
         fn, outputs = self.state_lesson.add_choose_lesson_event(

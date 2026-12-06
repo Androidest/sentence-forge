@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.dialogs.confirm_dialog import ConfirmDialog
 from app.ui.models.meta import Meta
 from app.utils.sheet import Sheet
@@ -14,6 +15,7 @@ class Tab_Lesson:
 
     def __init__(
         self, 
+        em: EventManager,
         state_lesson: State_Lesson, 
         state_tts: State_TTS, 
         confirm_dialog: ConfirmDialog, 
@@ -29,6 +31,7 @@ class Tab_Lesson:
             # display the list of lessons
             with gr.Column(scale=0, visible=False) as self.lesson_list:
                 Tab_Lesson_List(
+                    em,
                     state_lesson, 
                     gen_lesson_dialog
                 )
@@ -36,6 +39,7 @@ class Tab_Lesson:
             # display the selected lesson
             with gr.Column(scale=0, visible=False) as self.lesson_chosen:
                 Tab_Lesson_Chosen(
+                    em, 
                     state_lesson, 
                     state_tts, 
                     confirm_dialog, 

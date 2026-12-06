@@ -1,6 +1,7 @@
 import gradio as gr
 from functools import partial # closure variable capture
 
+from app.managers.event_manager import EventManager
 from app.ui.models.meta import Meta
 from app.ui.dialogs.gen_lesson_dialog import GenLessonDialog
 from app.ui.components.sort_bar import SortBar
@@ -11,17 +12,18 @@ from app.ui.states.state_lesson import (
 
 class Tab_Lesson_List:
     def __init__(
-            self, 
-            state_lesson: State_Lesson, 
-            gen_lesson_dialog: GenLessonDialog,
-        ):
+        self, 
+        em: EventManager,
+        state_lesson: State_Lesson, 
+        gen_lesson_dialog: GenLessonDialog,
+    ):
 
         self.state_lesson = state_lesson
         
         # Sorting and search bar
         with gr.Row(scale=0, elem_classes=["sort-buttons-bar"]):
             # Sort bar
-            SortBar(state_lesson)
+            SortBar(em, state_lesson)
             # Search box
             search_box = gr.Textbox("", elem_classes=["search-box"], max_lines=1, scale=0, min_width=200, container=False, placeholder="Search")
         

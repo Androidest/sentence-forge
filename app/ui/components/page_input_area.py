@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.states.state_lesson import State_Lesson, Meta
 from app.utils.sheet import Sheet
 from app.ui.components.page_control_area import PageControlArea
@@ -7,6 +8,7 @@ from app.ui.components.page_control_area import PageControlArea
 class PageInputArea:
 
     def __init__(self, 
+        em: EventManager,
         state_lesson: State_Lesson,         
     ):
         self.controller = None

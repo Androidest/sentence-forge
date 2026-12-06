@@ -1,5 +1,6 @@
 import gradio as gr
 
+from app.managers.event_manager import EventManager
 from app.ui.states.state_llm import State_LLM
 from app.ui.states.state_tts import State_TTS
 from app.ui.states.state_lesson import State_Lesson
@@ -16,6 +17,8 @@ class UIService:
         # main body
         with gr.Blocks(fill_height=True, title="Sentence Forge", ) as self.body:
 
+            em = EventManager()
+
             # State Manages
             self.state_llm = State_LLM()
             self.state_tts = State_TTS()
@@ -23,7 +26,7 @@ class UIService:
 
             # popup dialogs
             confirm_dialog = ConfirmDialog()
-            gen_lesson_dialog = GenLessonDialog(state_lesson=self.state_lesson, state_llm=self.state_llm)
+            gen_lesson_dialog = GenLessonDialog(em=em, state_lesson=self.state_lesson, state_llm=self.state_llm)
             lesson_gen_info_dialog = LessonGenInfoDialog(state_lesson=self.state_lesson)
 
             # Header
@@ -42,6 +45,7 @@ class UIService:
             # Tabs
             with gr.Row():
                 Tab_Lesson(
+                    em,
                     self.state_lesson, 
                     self.state_tts, 
                     confirm_dialog, 
@@ -55,7 +59,7 @@ class UIService:
                 )
 
             self.register_events()
-            self.state_lesson.execute_event_register_fns()
+            em.execute_event_register_fns()
 
     def register_events(self):
 

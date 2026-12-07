@@ -82,6 +82,12 @@ class Tab_Lesson_Chosen:
         sheet: Sheet,
     ) -> tuple:
 
+        if len(sheet) <= meta.progress_idx:
+            return (
+                gr.skip(), 
+                gr.skip(),
+            )
+
         progress_idx = meta.progress_idx
 
         display_1 = sheet[progress_idx, "DIS_1"]

@@ -33,9 +33,8 @@ class State_Lesson:
         #   1. 0, means not yet loaded
         #   2. None, means loaded and no lesson is being selected
         #   3. Meta object, a lesson is being selected
-        self.cur_meta = gr.State(value=0) # Don't start with None
-        self.cur_sheet = gr.State(value=0)
-        # Meta sub-states
+        self.cur_sheet = gr.State(value=None) # Don't start with None
+        self.cur_meta = gr.State(value=None) 
         self.m_progress_idx = gr.State(value=None)
         self.m_is_favourite = gr.State(value=None)
         self.m_correct_count = gr.State(value=None)

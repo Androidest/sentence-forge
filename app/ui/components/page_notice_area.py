@@ -45,9 +45,10 @@ class PageNoticeArea:
         sheet: Sheet,
     ) -> dict:
         is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
+        src = sheet[meta.progress_idx, "SRC"] if len(sheet) > meta.progress_idx else ""
         return (
             gr.update(value=self.get_passed_msg() if is_passed else ""),
-            gr.update(value=sheet[meta.progress_idx, "SRC"], visible=is_passed),
+            gr.update(value=src, visible=is_passed),
         )
 
     @staticmethod

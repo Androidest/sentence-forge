@@ -84,21 +84,16 @@ class PageControlArea:
 
         self.em.on(["choose-lesson"],
             fn=self.on_choose_lesson,
-            outputs=[self.info_btn_wrapper, self.fav_toggle_btn, self.fav_del_btn],
+            outputs=[
+                self.info_btn_wrapper, 
+                self.fav_toggle_btn, 
+                self.fav_del_btn
+            ],
         )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_is_favourite,
+        self.em.on(["meta-is_favourite", "choose-lesson"],
+            fn=self.on_change_is_favourite,
             outputs=[self.fav_toggle_btn],
-        )
-        self.state_lesson.m_is_favourite.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=True,
-            concurrency_id="m_is_favourite",
-            concurrency_limit=3,
         )
 
         self.em.on(["meta-progress_idx", "choose-lesson"],
@@ -133,7 +128,19 @@ class PageControlArea:
                 danger=True,
                 confirm_fn=self.on_delete_favourite, 
                 confirm_inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, self.state_lesson.pending_uppdate_meta], 
-                confirm_outputs=[*self.state_lesson.update_meta_outputs(), self.state_lesson.pending_uppdate_meta, self.state_lesson.cur_sheet]
+                confirm_outputs=[
+                    self.state_lesson.cur_meta,
+                    *self.em.trigger_outputs([
+                        "meta-is_favourite", 
+                        "meta-is_passed",
+                        "meta-fav_count", 
+                        "meta-correct_count",
+                        "meta-total", 
+                        "meta-progress_idx",
+                    ]),
+                    self.state_lesson.pending_uppdate_meta, 
+                    self.state_lesson.cur_sheet
+                ]
             ),
         )
 
@@ -146,7 +153,7 @@ class PageControlArea:
             outputs=[
                 self.state_lesson.cur_meta,
                 self.state_lesson.m_progress_idx,
-                *self.em.trigger_outputs(["meta-progress_idx"]),
+                *self.em.trigger_outputs(["meta-progress_idx", "meta-is_favourite", "meta-is_passed", "meta-correct_count"]),
             ],
             show_progress="hidden",
         )
@@ -158,7 +165,7 @@ class PageControlArea:
             outputs=[
                 self.state_lesson.cur_meta,
                 self.state_lesson.m_progress_idx,
-                *self.em.trigger_outputs(["meta-progress_idx"]),
+                *self.em.trigger_outputs(["meta-progress_idx", "meta-is_favourite", "meta-is_passed"]),
             ],
             show_progress="hidden",
         )
@@ -168,7 +175,7 @@ class PageControlArea:
             outputs=[
                 self.state_lesson.cur_meta,
                 self.state_lesson.m_progress_idx,
-                *self.em.trigger_outputs(["meta-progress_idx"]),
+                *self.em.trigger_outputs(["meta-progress_idx", "meta-is_favourite", "meta-is_passed"]),
             ],
             show_progress="hidden",
         )
@@ -177,7 +184,11 @@ class PageControlArea:
         self.fav_toggle_btn.click(
             self.on_click_favourite_origin, 
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, self.state_lesson.pending_uppdate_meta], 
-            outputs=[*self.state_lesson.update_meta_outputs(), self.state_lesson.pending_uppdate_meta],
+            outputs=[
+                self.state_lesson.cur_meta,
+                *self.em.trigger_outputs(["meta-is_favourite", "meta-fav_count"]), 
+                self.state_lesson.pending_uppdate_meta
+            ],
             show_progress="hidden",
         )
 
@@ -227,8 +238,8 @@ class PageControlArea:
             self.notice_area.message, 
             self.state_lesson.cur_meta,
             self.state_lesson.m_progress_idx,
-            *self.em.trigger_outputs(["meta-progress_idx"]), 
-            *self.em.trigger_outputs(["meta-is_passed"]), 
+            *self.em.trigger_outputs(["meta-is_passed", "meta-correct_count"]),
+            *self.em.trigger_outputs(["meta-progress_idx", "meta-fav_count"]), 
         ]
 
         for i, tb in enumerate(input_boxes):
@@ -268,7 +279,7 @@ class PageControlArea:
             gr.update(visible=is_fav_lesson),
         )
 
-    def on_change_m_is_favourite(
+    def on_change_is_favourite(
         self, 
         meta: Meta,
         sheet: Sheet,
@@ -311,7 +322,7 @@ class PageControlArea:
         return (
             meta,
             meta.progress_idx,
-            *self.em.trigger(["meta-progress_idx"], meta, sheet)
+            *self.em.trigger(["meta-progress_idx", "meta-is_favourite", "meta-is_passed", "meta-correct_count"], meta, sheet)
         )
  
     def on_switch_page(
@@ -324,7 +335,7 @@ class PageControlArea:
         return (
             meta,
             meta.progress_idx,
-            *self.em.trigger(["meta-progress_idx"], meta, sheet),
+            *self.em.trigger(["meta-progress_idx", "meta-is_favourite", "meta-is_passed"], meta, sheet),
         )
 
     def on_click_favourite_origin(
@@ -351,7 +362,8 @@ class PageControlArea:
 
         pendind_update_meta = (*pendind_update_meta, FAV_LESSON)
         return (
-            *self.state_lesson.update_meta(origin_meta), 
+            origin_meta,
+            *self.em.trigger(["meta-is_favourite", "meta-fav_count"], origin_meta, sheet), 
             pendind_update_meta,
         )
 
@@ -372,7 +384,15 @@ class PageControlArea:
             pendind_update_meta = (*pendind_update_meta, pending_origin)
 
         return (
-            *self.state_lesson.update_meta(fav_meta), 
+            fav_meta,
+            *self.em.trigger([
+                "meta-is_favourite", 
+                "meta-is_passed",
+                "meta-fav_count", 
+                "meta-correct_count",
+                "meta-total", 
+                "meta-progress_idx",
+            ], fav_meta, fav_sheet), 
             pendind_update_meta, 
             fav_sheet,
         )
@@ -467,27 +487,28 @@ class PageControlArea:
                 message += PageNoticeArea.format_error(msg=f"{incorrect_count} words are incorrect.")
 
         new_meta = meta
-        switch_page_outs = self.em.skip_trigger(["meta-progress_idx"])
-        is_passed_outs = self.em.skip_trigger(["meta-is_passed"])
+        switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-fav_count"])
+        is_passed_outs = self.em.skip_trigger(["meta-is_passed", "meta-correct_count"])
 
         if message == "":
             message = PageNoticeArea.get_passed_msg()
             is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
-            if is_passed:
-                # If this page is already passed, this `submit` will switch to the next page.  
-                new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
-                switch_page_outs = self.em.trigger(["meta-progress_idx"], new_meta, sheet)
-            else:
+            if not is_passed:
                 self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
                 new_meta = self.state_lesson.save_meta(meta)
-                is_passed_outs = self.em.trigger(["meta-is_passed"], new_meta, sheet)
+                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
+            else:
+                # If this page is already passed, this `submit` will switch to the next page.  
+                new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
+                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
+                switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-fav_count"], new_meta, sheet)
 
         return (
             gr.update(value=message, visible=message!=""),
             new_meta,
             new_meta.progress_idx,
-            *switch_page_outs, 
             *is_passed_outs, 
+            *switch_page_outs, 
         )
 
     async def on_click_hint(

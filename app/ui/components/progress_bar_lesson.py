@@ -33,21 +33,14 @@ class ProgressBarLesson:
 
     def register_rendering_events(self):
         
-        self.em.on(["meta-progress_idx", "choose-lesson"],
+        self.em.on(["meta-progress_idx", "meta-total", "choose-lesson"],
             fn=self.on_change_progress_idx,
             outputs=[self.bar_fill],
         )
 
-        fn, outputs = self.em.on(["choose-lesson"],
+        self.em.on(["meta-correct_count", "meta-total", "choose-lesson"],
             fn=self.on_change_correct_count,
             outputs=[self.bar_fill],
-        )
-        self.state_lesson.m_correct_count.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
 
     def on_change_progress_idx(

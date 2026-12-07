@@ -55,7 +55,7 @@ class Tab_Lesson_Chosen:
 
     def register_rendering_events(self):
 
-        self.em.on(["choose-lesson"],
+        self.em.on(["choose-lesson", "meta-total"],
             fn=self.on_choose_lesson,
             outputs=[self.empty_content, self.lesson_content],
         )

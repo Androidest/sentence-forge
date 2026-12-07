@@ -29,16 +29,9 @@ class State_Lesson:
         self.cache = gr.State(value=None)
         self.pending_uppdate_meta = gr.State(value=tuple())
 
-        # cur_meta value type:
-        #   1. 0, means not yet loaded
-        #   2. None, means loaded and no lesson is being selected
-        #   3. Meta object, a lesson is being selected
-        self.cur_sheet = gr.State(value=None) # Don't start with None
+        self.cur_sheet = gr.State(value=None)
         self.cur_meta = gr.State(value=None) 
         self.m_progress_idx = gr.State(value=None)
-        self.m_is_favourite = gr.State(value=None)
-        self.m_correct_count = gr.State(value=None)
-        self.m_favourite_count = gr.State(value=None)
 
     # region Initial loading Event
     
@@ -87,26 +80,6 @@ class State_Lesson:
         )
     
     # endregion Initial loading Event
-
-    # region Update Meta Event
-
-    def update_meta(self, meta:Meta):
-        return (
-            meta,
-            self.is_phrase_favourite(meta, meta.progress_idx),
-            f"{meta.correct_count} / {meta.total}",
-            meta.favourite_count,
-        )
-
-    def update_meta_outputs(self):
-        return (
-            self.cur_meta,
-            self.m_is_favourite,
-            self.m_correct_count,
-            self.m_favourite_count,
-        )
-    
-    # endregion Update Meta Event
 
     # region Cache Management
 

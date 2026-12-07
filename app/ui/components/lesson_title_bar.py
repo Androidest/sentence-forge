@@ -63,28 +63,14 @@ class LessonTitleBar:
             outputs=[self.c_page],
         )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_correct_count,
+        self.em.on(["meta-correct_count", "meta-total", "choose-lesson"],
+            fn=self.on_change_correct_count,
             outputs=[self.c_passed],
         )
-        self.state_lesson.m_correct_count.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
-        )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_favourite_count,
+        self.em.on(["meta-fav_count", "choose-lesson"],
+            fn=self.on_change_favourite_count,
             outputs=[self.c_favourite],
-        )
-        self.state_lesson.m_favourite_count.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
 
     def register_events(self):
@@ -171,14 +157,14 @@ class LessonTitleBar:
     ):
         return f"Page: {meta.progress_idx + 1}"
 
-    def on_change_m_correct_count(
+    def on_change_correct_count(
         self,
         meta: Meta,
         sheet: Sheet,
     ):
         return f"⫶☰ Passed: {meta.correct_count} / {meta.total}"
 
-    def on_change_m_favourite_count(
+    def on_change_favourite_count(
         self,
         meta: Meta,
         sheet: Sheet,
@@ -201,7 +187,8 @@ class LessonTitleBar:
             return (
                 gr.skip(), 
                 gr.skip(),
-                *self.state_lesson.update_meta(cur_meta), 
+                gr.skip(),
+                *self.em.skip_trigger(["meta-name"]),
                 gr.update(value=f"Name `{new_name}` already exists!", visible=True),
             )
 

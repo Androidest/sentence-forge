@@ -15,6 +15,7 @@ class ProgressBarLesson:
         em: EventManager,
         state_lesson: State_Lesson,         
     ):
+        self.em = em
         self.state_lesson = state_lesson
         self.page_percent = 0
         self.correct_percent = 0
@@ -31,7 +32,7 @@ class ProgressBarLesson:
         self.register_rendering_events()
 
     def register_rendering_events(self):
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_page,
             outputs=[self.bar_fill],
         )
@@ -40,7 +41,7 @@ class ProgressBarLesson:
             outputs=outputs,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_correct_count,
             outputs=[self.bar_fill],
         )

@@ -14,6 +14,7 @@ class PageNoticeArea:
         em: EventManager,
         state_lesson: State_Lesson,         
     ):
+        self.em = em
         self.state_lesson = state_lesson
 
         with gr.Row(min_height=10, elem_classes=["tip-bar"]):
@@ -33,7 +34,7 @@ class PageNoticeArea:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_page_or_is_passed,
             outputs=[self.message, self.src_selector],
         )

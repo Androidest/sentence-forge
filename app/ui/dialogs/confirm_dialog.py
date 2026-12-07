@@ -1,4 +1,4 @@
-from typing import Callable
+from typing import Callable, Any
 from pydantic import BaseModel, Field, ConfigDict
 import gradio as gr
 from functools import partial
@@ -14,7 +14,7 @@ class ConfirmDialogData(BaseModel):
     # confirm button
     confirm_fn: Callable|None = Field(default=None)
     confirm_inputs: list[gr.State] = Field(default_factory=list)
-    confirm_outputs: list[gr.State|gr.Component] = Field(default_factory=list)
+    confirm_outputs: list[Any] = Field(default_factory=list)
     # cancel button
     cancel_fn: Callable = Field(default=lambda: None)
     cancel_inputs: list[gr.State] = Field(default_factory=list)

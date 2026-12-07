@@ -22,7 +22,7 @@ class UIService:
             # State Manages
             self.state_llm = State_LLM()
             self.state_tts = State_TTS()
-            self.state_lesson = State_Lesson()
+            self.state_lesson = State_Lesson(em)
 
             # popup dialogs
             confirm_dialog = ConfirmDialog()
@@ -58,17 +58,10 @@ class UIService:
                     confirm_dialog
                 )
 
-            self.register_events()
             em.execute_event_register_fns()
+            self.register_events()
 
     def register_events(self):
-
-        # On load
-        self.body.load(
-            self.on_load,
-            outputs=self.on_load_outputs(),
-            show_progress="hidden",
-        )
 
         # current LLM
         self.state_llm.cur_model.change(
@@ -102,6 +95,13 @@ class UIService:
             outputs=[self.chosen_tts],
             show_progress="hidden",
             queue=False,
+        )
+
+        # On load
+        self.body.load(
+            self.on_load,
+            outputs=self.on_load_outputs(),
+            show_progress="hidden",
         )
 
     # region events

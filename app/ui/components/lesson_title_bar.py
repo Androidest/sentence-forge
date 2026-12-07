@@ -14,6 +14,7 @@ class LessonTitleBar:
         state_lesson: State_Lesson, 
         confirm_dialog: ConfirmDialog,
     ):
+        self.em = em
         self.state_lesson = state_lesson
         self.confirm_dialog = confirm_dialog
         
@@ -41,10 +42,10 @@ class LessonTitleBar:
 
         self.register_rendering_events()
         self.register_dialogs()
-        em.add_event_register_fn(self.register_events)
+        self.em.add_event_register_fn(self.register_events)
 
     def register_rendering_events(self):
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_name,
             outputs=[
                 self.c_name,
@@ -63,7 +64,7 @@ class LessonTitleBar:
             queue=False,
         )
     
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_page,
             outputs=[self.c_page],
         )
@@ -72,7 +73,7 @@ class LessonTitleBar:
             outputs=outputs,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_correct_count,
             outputs=[self.c_passed],
         )
@@ -84,7 +85,7 @@ class LessonTitleBar:
             queue=False,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_favourite_count,
             outputs=[self.c_favourite],
         )
@@ -103,7 +104,9 @@ class LessonTitleBar:
             outputs=[
                 self.state_lesson.metas, 
                 self.state_lesson.pending_uppdate_meta,
-                *self.state_lesson.exit_lesson_outputs(),
+                self.state_lesson.cur_meta,
+                self.state_lesson.cur_sheet,
+                *self.em.trigger_outputs(["exit-lesson"]),
             ],
             show_progress="hidden",
         )
@@ -144,7 +147,9 @@ class LessonTitleBar:
                 confirm_outputs=[
                     self.state_lesson.metas, 
                     self.state_lesson.pending_uppdate_meta,
-                    *self.state_lesson.exit_lesson_outputs(),
+                    self.state_lesson.cur_meta,
+                    self.state_lesson.cur_sheet,
+                    *self.em.trigger_outputs(["exit-lesson"]),
                 ], 
             ),
             inputs=[self.state_lesson.cur_meta],
@@ -256,7 +261,9 @@ class LessonTitleBar:
         return (
             new_metas, # metas
             (), # pending_update_meta
-            *self.state_lesson.exit_lesson(), # exit
+            None, # cur_meta
+            gr.skip(), # cur_sheet
+            *self.em.trigger(["exit-lesson"]), # exit
         )
     
     def on_delete_lesson(

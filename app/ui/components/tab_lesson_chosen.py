@@ -22,7 +22,7 @@ class Tab_Lesson_Chosen:
         confirm_dialog: ConfirmDialog, 
         lesson_gen_info_dialog: LessonGenInfoDialog,
     ):
-
+        self.em = em
         self.state_lesson = state_lesson
 
         ProgressBarLesson(em, state_lesson)
@@ -55,7 +55,7 @@ class Tab_Lesson_Chosen:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_sheet,
             outputs=[self.empty_content, self.lesson_content],
         )
@@ -67,7 +67,7 @@ class Tab_Lesson_Chosen:
             queue=False,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_page,
             outputs=[self.display_lang_1, self.display_lang_2],
         )

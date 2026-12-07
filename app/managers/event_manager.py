@@ -4,6 +4,7 @@ import gradio as gr
 import inspect
 import ast
 from typing import get_type_hints
+import textwrap
 
 from app.utils.types import Event
 
@@ -61,9 +62,15 @@ class EventManager:
 
             # validate function return
             ret_count = self._count_return_slots(fn)
+            if ret_count == -1:
+                raise ValueError(
+                    f"[Event.on k={key}] The function ({fn}) has inconsistent return arity."
+                )
             if len(outputs) != ret_count:
-                raise ValueError(f"[Event.on k={key}] The function ({fn}) will return ({len(ret_count)}). \nBut ({len(outputs)}) is required by the outputs.")
-
+                raise ValueError(
+                    f"[Event.on k={key}] The function ({fn}) will return ({ret_count}). \n"
+                    f"But ({len(outputs)}) is required by the outputs."
+                )
             # get event
             event = self._events.setdefault(key, GREvent())
 
@@ -91,7 +98,6 @@ class EventManager:
             raise ValueError(f"[Event.trigger] The `keys` should be a list of event names.")
         
         output_vals = []
-        called = set()
         for key in keys:
             if key not in self._events:
                 raise ValueError(f"[Event.trigger key={key}] This event has no listeners.")
@@ -103,11 +109,7 @@ class EventManager:
 
             # call all functions and merge the outputs
             for fn in event.fns:
-                if fn in called:
-                    continue
-
                 outs = fn(*args)
-                called.add(fn)
                 if not isinstance(outs, tuple):
                     output_vals.append(outs)
                 else:
@@ -122,6 +124,7 @@ class EventManager:
         if not isinstance(keys, list):
             raise ValueError(f"[Event.trigger_outputs] The `keys` should be a list of event names.")
         
+        called = set()
         output_comps = []
         for key in keys:
             if key not in self._events:
@@ -130,6 +133,12 @@ class EventManager:
             output_comps.extend(self._events[key].outputs)
             
         return output_comps
+
+    def skip_trigger(
+        self,
+        keys: list[Event],
+    ):
+        return [ gr.skip() for _ in self.trigger_outputs(keys) ]
     
     # endregion Event Managing
 
@@ -157,18 +166,23 @@ class EventManager:
 
     @staticmethod
     def _count_return_slots(func):
-        src = inspect.getsource(func)
+        src = textwrap.dedent(inspect.getsource(func))
         tree = ast.parse(src)
-        counts = []
+        counts = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Return):
                 if node.value is None:
-                    counts.append(0)
-                elif isinstance(node.value, ast.Tuple):
-                    counts.append(len(node.value.elts))
+                    counts.add(0)
+                elif isinstance(node.value, ast.Tuple) or isinstance(node.value, ast.List):
+                    counts.add(len(node.value.elts))
                 else:
-                    counts.append(1)
+                    counts.add(1)
 
-        return min(counts)
+        if len(counts) > 1:
+            return -1
+        elif len(counts) == 0:
+            return 0
+
+        return counts.pop()
     
     # endregion Statics

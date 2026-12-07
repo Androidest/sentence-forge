@@ -22,7 +22,7 @@ class Tab_Lesson:
         gen_lesson_dialog: GenLessonDialog,
         lesson_gen_info_dialog: LessonGenInfoDialog,
     ):
-
+        self.em = em
         self.state_lesson = state_lesson
         
         # only one is displayed at a time
@@ -49,31 +49,31 @@ class Tab_Lesson:
         self.register_rendering_events()
 
     def register_rendering_events(self):
-        # switch event
-        # for the first update when choose 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
-            fn=self.on_change_has_lesson_chosen,
+
+        self.em.on(["choose-lesson"],
+            fn=self.on_choose_lesson,
             outputs=[self.lesson_list, self.lesson_chosen],
         )
-        # for partial update
-        self.state_lesson.has_lesson_chosen.change(
-            fn=fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
+        
+        self.em.on(["exit-lesson"],
+            fn=self.on_exit_lesson,
+            outputs=[self.lesson_list, self.lesson_chosen],
         )
 
-    def on_change_has_lesson_chosen(
+    def on_choose_lesson(
         self,
         meta: Meta,
         sheet: Sheet,
     ) -> tuple:
-        """
-        Switch between the `Chosen` and the `List`
-        """
-        is_chosen = meta != None
         return (
-            gr.update(visible=not is_chosen),
-            gr.update(visible=is_chosen),
+            gr.update(visible=False),
+            gr.update(visible=True),
+        )
+
+    def on_exit_lesson(
+        self,
+    ) -> tuple:
+        return (
+            gr.update(visible=True),
+            gr.update(visible=False),
         )

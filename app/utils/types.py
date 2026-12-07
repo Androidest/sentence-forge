@@ -37,6 +37,8 @@ LANG_OPTIONS = Literal["--", Language]
 SORTING_OPTIONS = Literal["Z → A", "A → Z", "latest", "oldest"]
 
 Event = Literal[
+    "choose-lesson",
+    "exit-lesson",
     "meta-name", 
     "meta-page", 
     "meta-is_passed", 

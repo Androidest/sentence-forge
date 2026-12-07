@@ -18,6 +18,7 @@ class Tab_Lesson_List:
         gen_lesson_dialog: GenLessonDialog,
     ):
 
+        self.em = em
         self.state_lesson = state_lesson
         
         # Sorting and search bar
@@ -78,11 +79,16 @@ class Tab_Lesson_List:
                 gr.Markdown(f"★ {meta.favourite_count}", elem_id="card-meta-fav", scale=0)
 
             # An invisible button covers the entire card to trigger the card's click event.
+            choose_lesson_outs = self.em.trigger_outputs(["choose-lesson"])
             item_btn = gr.Button("", elem_id="card-click-button")
             item_btn.click(
                 partial(self.on_choose_lesson, meta),
                 inputs=[self.state_lesson.cur_meta],
-                outputs=self.state_lesson.choose_lesson_outputs(),
+                outputs=[
+                    self.state_lesson.cur_meta,
+                    self.state_lesson.cur_sheet,
+                    *choose_lesson_outs,
+                ],
                 show_progress="hidden",
             )
 
@@ -99,4 +105,9 @@ class Tab_Lesson_List:
         self.state_lesson.save_cache(
             cur_lesson = meta.name,
         )
-        return self.state_lesson.chosse_lesson(meta)
+        sheet = self.state_lesson.load_sheet(meta.name)
+        return (
+            meta,
+            sheet,
+            *self.em.trigger(["choose-lesson"], meta, sheet),
+        )

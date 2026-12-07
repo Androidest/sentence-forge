@@ -4,6 +4,7 @@ import json
 import random
 import inspect
 
+from app.managers.event_manager import EventManager
 from app.ui.models.cache import Cache, CacheUpdate
 from app.ui.models.meta import Meta, MetaUpdate
 from app.ui.models.lesson_gen_params import LessonGenParams
@@ -21,7 +22,8 @@ PATH_FAV_META = PATH_LESSONS / f"{FAV_LESSON}.json"
 
 
 class State_Lesson:
-    def __init__(self):
+    def __init__(self, em: EventManager):
+        self.em = em
         self.metas: dict[str, Meta] = gr.State(value={})
         self.sort_by = gr.State(value="")
         self.cache = gr.State(value=None)
@@ -31,7 +33,6 @@ class State_Lesson:
         #   1. 0, means not yet loaded
         #   2. None, means loaded and no lesson is being selected
         #   3. Meta object, a lesson is being selected
-        self.has_lesson_chosen = gr.State(value=None) # Don't start with None
         self.cur_meta = gr.State(value=0) # Don't start with None
         self.cur_sheet = gr.State(value=0)
         # Meta sub-states
@@ -41,10 +42,6 @@ class State_Lesson:
         self.m_is_favourite = gr.State(value=None)
         self.m_correct_count = gr.State(value=None)
         self.m_favourite_count = gr.State(value=None)
-
-        # for choose lesson events
-        self._choose_lesson_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
-        self._choose_lesson_outputs: list[gr.Component] = []
 
         # for switch page events
         self._switch_page_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
@@ -62,16 +59,27 @@ class State_Lesson:
         cache = self.load_cache()
         cur_lesson_name = cache.cur_lesson
         cur_sort_by = cache.cur_sort_by
-        cur_meta = None
         
+        # Choose lesson
         if cur_lesson_name in metas:
             cur_meta = metas[cur_lesson_name]
+            cur_sheet = self.load_sheet(cur_lesson_name)
+            choose_lesson_outs = self.em.trigger(["choose-lesson"], cur_meta, cur_sheet)
+            exit_lesson_outs = self.em.skip_trigger(["exit-lesson"])
+        else:
+            cur_meta = None
+            cur_sheet = None
+            choose_lesson_outs = self.em.skip_trigger(["choose-lesson"])
+            exit_lesson_outs = self.em.trigger(["exit-lesson"])
 
         return (
             metas, 
             cur_sort_by,
             cache,
-            *self.chosse_lesson(cur_meta),
+            cur_meta,
+            cur_sheet,
+            *choose_lesson_outs,
+            *exit_lesson_outs,
         ) 
 
     def init_load_outputs(self):
@@ -79,7 +87,10 @@ class State_Lesson:
             self.metas, 
             self.sort_by,
             self.cache,
-            *self.choose_lesson_outputs(),
+            self.cur_meta,
+            self.cur_sheet,
+            *self.em.trigger_outputs(["choose-lesson"]),
+            *self.em.trigger_outputs(["exit-lesson"]),
         )
     
     # endregion Initial loading Event
@@ -107,24 +118,6 @@ class State_Lesson:
         )
     
     # endregion Update Meta Event
- 
-    # region Exit lesson Event
-
-    def exit_lesson(self):
-        return (
-            None,
-            gr.skip(),
-            False,
-        )
-
-    def exit_lesson_outputs(self):
-        return (
-            self.cur_meta,
-            self.cur_sheet,
-            self.has_lesson_chosen,
-        )
-
-    # endregion Exit lesson Event
 
     # region Event Managing Base
 
@@ -165,58 +158,6 @@ class State_Lesson:
         return output_vals
 
     # endregion Event Managing Base
-    
-    # region Choose Lesson event managing
-
-    def add_choose_lesson_event(
-        self,
-        fn: Callable[[Meta, Sheet], tuple[any]],
-        outputs: list[gr.Component],
-    ):
-        self._add_event_base(
-            fn_list=self._choose_lesson_fns,
-            output_list=self._choose_lesson_outputs,
-            fn=fn,
-            outputs=outputs,
-        )
-        return fn, outputs
-
-    def chosse_lesson(
-        self,
-        meta: Meta = None,
-    ) -> tuple:
-
-        if not meta:
-            return (
-                None,
-                None,
-                False,
-                *[gr.skip() for _ in self._choose_lesson_outputs],
-            )
-        
-        sheet = self.load_sheet(meta.name)
-        output_vals = self._trigger_event_base(
-            fn_list=self._choose_lesson_fns,
-            meta=meta,
-            sheet=sheet,
-        )
-
-        return (
-            meta,
-            sheet,
-            True,
-            *output_vals,
-        )
-
-    def choose_lesson_outputs(self):
-        return (
-            self.cur_meta,
-            self.cur_sheet,
-            self.has_lesson_chosen,
-            *self._choose_lesson_outputs,
-        )
-    
-    # endregion Choose Lesson event managing
 
     # region Switch Page event managing
 

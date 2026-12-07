@@ -25,7 +25,7 @@ class PageControlArea:
         lesson_gen_info_dialog: LessonGenInfoDialog,
         notice_area: PageNoticeArea,
     ):
-
+        self.em = em
         self.state_tts = state_tts
         self.state_lesson = state_lesson
         self.notice_area = notice_area
@@ -82,7 +82,7 @@ class PageControlArea:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_name,
             outputs=[self.info_btn_wrapper, self.fav_toggle_btn, self.fav_del_btn],
         )
@@ -94,7 +94,7 @@ class PageControlArea:
             queue=False,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_is_favourite,
             outputs=[self.fav_toggle_btn],
         )
@@ -108,7 +108,7 @@ class PageControlArea:
             concurrency_limit=3,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_page,
             outputs=[
                 self.prev_btn, 
@@ -123,7 +123,7 @@ class PageControlArea:
             outputs=outputs,
         )
 
-        fn, outputs = self.state_lesson.add_choose_lesson_event(
+        fn, outputs = self.em.on(["choose-lesson"],
             fn=self.on_change_m_is_passed,
             outputs=[self.audio_ctrl_panel],
         )

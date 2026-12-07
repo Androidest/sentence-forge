@@ -45,8 +45,8 @@ class LessonTitleBar:
         self.em.add_event_register_fn(self.register_events)
 
     def register_rendering_events(self):
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_name,
+        fn, outputs = self.em.on(["meta-name"],
+            fn=self.on_change_meta_name,
             outputs=[
                 self.c_name,
                 self.c_learning,
@@ -55,13 +55,10 @@ class LessonTitleBar:
                 self.rename_btn,
                 self.del_btn,
             ],
-        )
-        self.state_lesson.m_name.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
+        )        
+        self.em.on(["choose-lesson"],
+            fn=fn,
             outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
     
         fn, outputs = self.em.on(["choose-lesson"],
@@ -127,7 +124,8 @@ class LessonTitleBar:
                 confirm_outputs=[
                     self.state_lesson.cur_sheet, 
                     self.state_lesson.metas,
-                    *self.state_lesson.update_meta_outputs(),
+                    self.state_lesson.cur_meta,
+                    *self.em.trigger_outputs(["meta-name"]),
                     self.confirm_dialog.error,
                 ], 
             ),
@@ -157,7 +155,7 @@ class LessonTitleBar:
 
     # region Rendering events
      
-    def on_change_m_name(
+    def on_change_meta_name(
         self,
         meta: Meta,
         sheet: Sheet
@@ -229,7 +227,8 @@ class LessonTitleBar:
         return (
             cur_sheet, 
             new_metas,
-            *self.state_lesson.update_meta(new_meta), 
+            new_meta, 
+            *self.em.trigger(["meta-name"], new_meta, cur_sheet),
             gr.update(value=""),
         )
 

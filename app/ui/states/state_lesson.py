@@ -36,7 +36,6 @@ class State_Lesson:
         self.cur_meta = gr.State(value=0) # Don't start with None
         self.cur_sheet = gr.State(value=0)
         # Meta sub-states
-        self.m_name = gr.State(value=None)
         self.m_page = gr.State(value=None)
         self.m_is_passed = gr.State(value=None)
         self.m_is_favourite = gr.State(value=None)
@@ -100,7 +99,6 @@ class State_Lesson:
     def update_meta(self, meta:Meta):
         return (
             meta,
-            meta.name,
             self.is_phrase_passed(meta, meta.progress_idx),
             self.is_phrase_favourite(meta, meta.progress_idx),
             f"{meta.correct_count} / {meta.total}",
@@ -110,7 +108,6 @@ class State_Lesson:
     def update_meta_outputs(self):
         return (
             self.cur_meta,
-            self.m_name,
             self.m_is_passed,
             self.m_is_favourite,
             self.m_correct_count,

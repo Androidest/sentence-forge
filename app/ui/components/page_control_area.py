@@ -32,7 +32,7 @@ class PageControlArea:
 
         # control panel
         with gr.Row(min_height=10, elem_classes=["button-bar"]):
-            # visible = m_name != FAV_LESSON
+            # visible = meta.name != FAV_LESSON
             with gr.Column(scale=0, min_width=50) as self.info_btn_wrapper: 
                 self.info_btn = gr.Button("🛈︎")
             with gr.Column(scale=0, min_width=50):
@@ -46,9 +46,9 @@ class PageControlArea:
                 # interactive=progress_idx < len(sheet)-1
                 self.next_btn = gr.Button("▶")
             with gr.Column(scale=0, min_width=50):
-                # visible = m_name != FAV_LESSON, elem_classes="favourite-on" if is_favourite else "favourite-off"
+                # visible = meta.name != FAV_LESSON, elem_classes="favourite-on" if is_favourite else "favourite-off"
                 self.fav_toggle_btn = gr.Button("★") 
-                # visible = m_name == FAV_LESSON
+                # visible = meta.name == FAV_LESSON
                 self.fav_del_btn = gr.Button("★", elem_classes="favourite-on")
             with gr.Column(scale=0, min_width=50):
                 self.hint = gr.Button("💡")
@@ -82,16 +82,9 @@ class PageControlArea:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_name,
+        self.em.on(["choose-lesson"],
+            fn=self.on_choose_lesson,
             outputs=[self.info_btn_wrapper, self.fav_toggle_btn, self.fav_del_btn],
-        )
-        self.state_lesson.m_name.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
         )
 
         fn, outputs = self.em.on(["choose-lesson"],
@@ -265,7 +258,7 @@ class PageControlArea:
 
     # region Rendering Events
 
-    def on_change_m_name(
+    def on_choose_lesson(
         self, 
         meta: Meta,
         sheet: Sheet,

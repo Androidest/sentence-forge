@@ -18,7 +18,8 @@ class GREvent:
 
 class EventManager:
 
-    def __init__(self):
+    def __init__(self, debug: bool):
+        self.debug = debug
         self._event_register_fns: list[Callable] = []
         self._events: dict[Event, GREvent] = {}
 
@@ -48,10 +49,24 @@ class EventManager:
             raise ValueError(f"[Event.on] The `keys` should be a list of event names.")
         
         for key in keys:
-            # validate key
-            if key not in Event.__args__:
-                raise ValueError(f"[Event.on key=`{key}`] The key is not valid. \nShould be one of these: {Event.__args__}")
 
+            if self.debug:
+                # validate key
+                if key not in Event.__args__:
+                    raise ValueError(f"[Event.on key=`{key}`] The key is not valid. \nShould be one of these: {Event.__args__}")
+                
+                # validate function return
+                ret_count = self._count_return_slots(fn)
+                if ret_count == -1:
+                    raise ValueError(
+                        f"[Event.on k={key}] The function ({fn}) has inconsistent return arity."
+                    )
+                if len(outputs) != ret_count:
+                    raise ValueError(
+                        f"[Event.on k={key}] The function ({fn}) will return ({ret_count}). \n"
+                        f"But ({len(outputs)}) is required by the outputs."
+                    )
+                
             # validate outputs
             if outputs == [] or outputs == None:
                 raise ValueError(f"[Event.on key=`{key}`] The outputs should not be empty.")
@@ -60,17 +75,8 @@ class EventManager:
             if not isinstance(outputs, list):
                 outputs = [outputs]
 
-            # validate function return
-            ret_count = self._count_return_slots(fn)
-            if ret_count == -1:
-                raise ValueError(
-                    f"[Event.on k={key}] The function ({fn}) has inconsistent return arity."
-                )
-            if len(outputs) != ret_count:
-                raise ValueError(
-                    f"[Event.on k={key}] The function ({fn}) will return ({ret_count}). \n"
-                    f"But ({len(outputs)}) is required by the outputs."
-                )
+            
+                
             # get event
             event = self._events.setdefault(key, GREvent())
 

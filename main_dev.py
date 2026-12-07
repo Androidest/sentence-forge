@@ -16,7 +16,7 @@ if __name__ == "__main__":
     from app.utils.config import config
 
     # launch the app
-    service = UIService()
+    service = UIService(debug=True)
     service.launch(
         url=config.HOST, 
         port=config.PORT, 

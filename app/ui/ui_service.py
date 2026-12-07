@@ -13,11 +13,11 @@ from app.utils.paths import PATH_CSS, PATH_JS, PATH_DATA, PATH_AUDIO, PATH_ICONS
 
 class UIService:
 
-    def __init__(self):
+    def __init__(self, debug: bool = False):
         # main body
         with gr.Blocks(fill_height=True, title="Sentence Forge", ) as self.body:
 
-            em = EventManager()
+            em = EventManager(debug)
 
             # State Manages
             self.state_llm = State_LLM()

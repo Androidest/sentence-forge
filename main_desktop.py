@@ -26,7 +26,7 @@ class DesktopApp:
 
     def start_service(self):
         from app.ui.ui_service import UIService
-        self.service = UIService()
+        self.service = UIService(debug=False)
         self.service.launch(
             url="127.0.0.1",
             port=7878,

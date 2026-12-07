@@ -40,7 +40,7 @@ Event = Literal[
     "choose-lesson",
     "exit-lesson",
     "meta-name", 
-    "meta-page", 
+    "meta-progress_idx", 
     "meta-is_passed", 
     "meta-is_favourite",
     "meta-correct_count",

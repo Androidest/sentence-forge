@@ -32,13 +32,10 @@ class ProgressBarLesson:
         self.register_rendering_events()
 
     def register_rendering_events(self):
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_page,
+        
+        self.em.on(["meta-progress_idx", "choose-lesson"],
+            fn=self.on_change_progress_idx,
             outputs=[self.bar_fill],
-        )
-        self.state_lesson.add_switch_page_event(
-            fn,
-            outputs=outputs,
         )
 
         fn, outputs = self.em.on(["choose-lesson"],
@@ -53,7 +50,7 @@ class ProgressBarLesson:
             queue=False,
         )
 
-    def on_change_page(
+    def on_change_progress_idx(
         self,
         meta: Meta,
         sheet: Sheet,

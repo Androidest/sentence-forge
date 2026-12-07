@@ -101,8 +101,8 @@ class PageControlArea:
             concurrency_limit=3,
         )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_page,
+        self.em.on(["meta-progress_idx", "choose-lesson"],
+            fn=self.on_change_progress_idx,
             outputs=[
                 self.prev_btn, 
                 self.next_btn, 
@@ -111,23 +111,10 @@ class PageControlArea:
                 self.regenerate_read,
             ],
         )
-        self.state_lesson.add_switch_page_event(
-            fn=fn,
-            outputs=outputs,
-        )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_is_passed,
+        self.em.on(["meta-is_passed", "choose-lesson"],
+            fn=self.on_change_is_passed,
             outputs=[self.audio_ctrl_panel],
-        )
-        self.state_lesson.m_is_passed.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=True,
-            concurrency_id="m_is_passed",
-            concurrency_limit=3,
         )
 
     def register_dialogs(
@@ -157,8 +144,9 @@ class PageControlArea:
             self.on_click_restart, 
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet], 
             outputs=[
-                *self.state_lesson.update_meta_outputs(),
-                *self.state_lesson.switch_page_outputs(),
+                self.state_lesson.cur_meta,
+                self.state_lesson.m_progress_idx,
+                *self.em.trigger_outputs(["meta-progress_idx"]),
             ],
             show_progress="hidden",
         )
@@ -167,13 +155,21 @@ class PageControlArea:
         self.prev_btn.click(
             partial(self.on_switch_page, -1), 
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet], 
-            outputs=[*self.state_lesson.switch_page_outputs()],
+            outputs=[
+                self.state_lesson.cur_meta,
+                self.state_lesson.m_progress_idx,
+                *self.em.trigger_outputs(["meta-progress_idx"]),
+            ],
             show_progress="hidden",
         )
         self.next_btn.click(
             partial(self.on_switch_page, +1), 
             inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet], 
-            outputs=[*self.state_lesson.switch_page_outputs()],
+            outputs=[
+                self.state_lesson.cur_meta,
+                self.state_lesson.m_progress_idx,
+                *self.em.trigger_outputs(["meta-progress_idx"]),
+            ],
             show_progress="hidden",
         )
 
@@ -229,8 +225,10 @@ class PageControlArea:
         inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, *input_boxes]
         outputs=[
             self.notice_area.message, 
-            *self.state_lesson.switch_page_outputs(), 
-            *self.state_lesson.update_meta_outputs(), 
+            self.state_lesson.cur_meta,
+            self.state_lesson.m_progress_idx,
+            *self.em.trigger_outputs(["meta-progress_idx"]), 
+            *self.em.trigger_outputs(["meta-is_passed"]), 
         ]
 
         for i, tb in enumerate(input_boxes):
@@ -278,7 +276,7 @@ class PageControlArea:
         is_favourite = self.state_lesson.is_phrase_favourite(meta, meta.progress_idx)
         return gr.update(elem_classes="favourite-on" if is_favourite else "favourite-off")
 
-    def on_change_m_page(
+    def on_change_progress_idx(
         self, 
         meta: Meta,
         sheet: Sheet,
@@ -291,7 +289,7 @@ class PageControlArea:
             gr.update(interactive=False), # regenerate_read
         )
 
-    def on_change_m_is_passed(
+    def on_change_is_passed(
         self, 
         meta: Meta,
         sheet: Sheet,
@@ -311,8 +309,9 @@ class PageControlArea:
         self.state_lesson.reset_meta(meta)
         meta = self.state_lesson.save_meta(meta)
         return (
-            *self.state_lesson.update_meta(meta),
-            *self.state_lesson.switch_page(meta, sheet)
+            meta,
+            meta.progress_idx,
+            *self.em.trigger(["meta-progress_idx"], meta, sheet)
         )
  
     def on_switch_page(
@@ -322,7 +321,11 @@ class PageControlArea:
         sheet: Sheet,
     ):
         meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + offset)
-        return self.state_lesson.switch_page(meta, sheet) 
+        return (
+            meta,
+            meta.progress_idx,
+            *self.em.trigger(["meta-progress_idx"], meta, sheet),
+        )
 
     def on_click_favourite_origin(
         self, 
@@ -464,24 +467,27 @@ class PageControlArea:
                 message += PageNoticeArea.format_error(msg=f"{incorrect_count} words are incorrect.")
 
         new_meta = meta
-        switch_page_outs = [ gr.skip() for _ in self.state_lesson.switch_page_outputs() ]
-        update_meta_outs = [ gr.skip() for _ in self.state_lesson.update_meta_outputs() ]
+        switch_page_outs = self.em.skip_trigger(["meta-progress_idx"])
+        is_passed_outs = self.em.skip_trigger(["meta-is_passed"])
+
         if message == "":
             message = PageNoticeArea.get_passed_msg()
             is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
             if is_passed:
                 # If this page is already passed, this `submit` will switch to the next page.  
                 new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
-                switch_page_outs = self.state_lesson.switch_page(new_meta, sheet)
+                switch_page_outs = self.em.trigger(["meta-progress_idx"], new_meta, sheet)
             else:
                 self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
                 new_meta = self.state_lesson.save_meta(meta)
-                update_meta_outs = self.state_lesson.update_meta(new_meta)
+                is_passed_outs = self.em.trigger(["meta-is_passed"], new_meta, sheet)
 
         return (
             gr.update(value=message, visible=message!=""),
+            new_meta,
+            new_meta.progress_idx,
             *switch_page_outs, 
-            *update_meta_outs, 
+            *is_passed_outs, 
         )
 
     async def on_click_hint(

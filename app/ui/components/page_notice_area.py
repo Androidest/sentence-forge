@@ -34,23 +34,12 @@ class PageNoticeArea:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_page_or_is_passed,
+        self.em.on(["meta-progress_idx", "meta-is_passed", "choose-lesson"],
+            fn=self.on_change_progress_idx_or_is_passed,
             outputs=[self.message, self.src_selector],
         )
-        self.state_lesson.add_switch_page_event(
-            fn,
-            outputs=outputs,
-        )
-        self.state_lesson.m_is_passed.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
-        )
 
-    def on_change_page_or_is_passed(
+    def on_change_progress_idx_or_is_passed(
         self,
         meta: Meta,
         sheet: Sheet,

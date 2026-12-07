@@ -45,7 +45,8 @@ class LessonTitleBar:
         self.em.add_event_register_fn(self.register_events)
 
     def register_rendering_events(self):
-        fn, outputs = self.em.on(["meta-name"],
+        
+        self.em.on(["meta-name", "choose-lesson"],
             fn=self.on_change_meta_name,
             outputs=[
                 self.c_name,
@@ -56,18 +57,10 @@ class LessonTitleBar:
                 self.del_btn,
             ],
         )        
-        self.em.on(["choose-lesson"],
-            fn=fn,
-            outputs=outputs,
-        )
     
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_m_page,
+        self.em.on(["meta-progress_idx", "choose-lesson"],
+            fn=self.on_change_meta_progress_idx,
             outputs=[self.c_page],
-        )
-        self.state_lesson.add_switch_page_event(
-            fn,
-            outputs=outputs,
         )
 
         fn, outputs = self.em.on(["choose-lesson"],
@@ -171,7 +164,7 @@ class LessonTitleBar:
             gr.update(visible=not is_FAV_LESSON), # del_btn
         )
     
-    def on_change_m_page(
+    def on_change_meta_progress_idx(
         self,
         meta: Meta,
         sheet: Sheet,

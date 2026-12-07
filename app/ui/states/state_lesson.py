@@ -36,16 +36,11 @@ class State_Lesson:
         self.cur_meta = gr.State(value=0) # Don't start with None
         self.cur_sheet = gr.State(value=0)
         # Meta sub-states
-        self.m_page = gr.State(value=None)
-        self.m_is_passed = gr.State(value=None)
+        self.m_progress_idx = gr.State(value=None)
         self.m_is_favourite = gr.State(value=None)
         self.m_correct_count = gr.State(value=None)
         self.m_favourite_count = gr.State(value=None)
 
-        # for switch page events
-        self._switch_page_fns: list[Callable[[Meta, Sheet], tuple[any]]] = []
-        self._switch_page_outputs: list[gr.Component] = []
-    
     # region Initial loading Event
     
     def init_load(self) -> tuple:
@@ -99,7 +94,6 @@ class State_Lesson:
     def update_meta(self, meta:Meta):
         return (
             meta,
-            self.is_phrase_passed(meta, meta.progress_idx),
             self.is_phrase_favourite(meta, meta.progress_idx),
             f"{meta.correct_count} / {meta.total}",
             meta.favourite_count,
@@ -108,7 +102,6 @@ class State_Lesson:
     def update_meta_outputs(self):
         return (
             self.cur_meta,
-            self.m_is_passed,
             self.m_is_favourite,
             self.m_correct_count,
             self.m_favourite_count,
@@ -116,91 +109,6 @@ class State_Lesson:
     
     # endregion Update Meta Event
 
-    # region Event Managing Base
-
-    def _add_event_base(
-        self,
-        fn_list: list[Callable[[Meta, Sheet], tuple[any]]],
-        output_list: list[gr.Component],
-        fn: Callable[[Meta, Sheet], tuple[any]],
-        outputs: list[gr.Component],
-    ):
-        param_count = len(inspect.signature(fn).parameters.values())
-        if param_count != 2:
-            raise ValueError(f"The give function `{fn}` has {param_count} parameters, but requires 2!")
-        
-        if isinstance(outputs, tuple):
-            outputs = list(outputs)
-        if not isinstance(outputs, list):
-            outputs = [outputs]
-
-        fn_list.append(fn)
-        output_list.extend(outputs)
-        return fn, outputs
-
-    def _trigger_event_base(
-        self,
-        fn_list: list[Callable[[Meta, Sheet], tuple[any]]],
-        meta: Meta,
-        sheet: Sheet,
-    ) -> list[any]:
-        
-        output_vals = []
-        for fn in fn_list:
-            outs = fn(meta, sheet)
-            if not isinstance(outs, tuple):
-                output_vals.append(outs)
-            else:
-                output_vals.extend(outs)
-        return output_vals
-
-    # endregion Event Managing Base
-
-    # region Switch Page event managing
-
-    def add_switch_page_event(
-        self,
-        fn: Callable[[Meta, Sheet], tuple[any]],
-        outputs: list[gr.Component],
-    ):
-        self._add_event_base(
-            fn_list=self._switch_page_fns,
-            output_list=self._switch_page_outputs,
-            fn=fn,
-            outputs=outputs,
-        )
-        return fn, outputs
-
-    def switch_page(
-        self,
-        meta: Meta,
-        sheet: Sheet,
-    ) -> tuple:
-
-        output_vals = self._trigger_event_base(
-            fn_list=self._switch_page_fns,
-            meta=meta,
-            sheet=sheet,
-        )
-        return (
-            meta,
-            meta.progress_idx + 1,
-            self.is_phrase_passed(meta, meta.progress_idx),
-            self.is_phrase_favourite(meta, meta.progress_idx),
-            *output_vals,
-        )
-
-    def switch_page_outputs(self):
-        return (
-            self.cur_meta,
-            self.m_page,
-            self.m_is_passed,
-            self.m_is_favourite,
-            *self._switch_page_outputs,
-        )
-
-    # endregion Switch Page event managing
-    
     # region Cache Management
 
     def load_cache(self) -> Cache:

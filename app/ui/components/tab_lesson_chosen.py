@@ -55,28 +55,17 @@ class Tab_Lesson_Chosen:
 
     def register_rendering_events(self):
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_sheet,
+        self.em.on(["choose-lesson"],
+            fn=self.on_choose_lesson,
             outputs=[self.empty_content, self.lesson_content],
         )
-        self.state_lesson.cur_sheet.change(
-            fn,
-            inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet],
-            outputs=outputs,
-            show_progress="hidden",
-            queue=False,
-        )
 
-        fn, outputs = self.em.on(["choose-lesson"],
-            fn=self.on_change_page,
+        self.em.on(["meta-progress_idx", "choose-lesson"],
+            fn=self.on_change_progress_idx,
             outputs=[self.display_lang_1, self.display_lang_2],
         )
-        self.state_lesson.add_switch_page_event(
-            fn,
-            outputs=outputs,
-        )
 
-    def on_change_sheet(
+    def on_choose_lesson(
         self,
         meta: Meta,
         sheet: Sheet,
@@ -87,7 +76,7 @@ class Tab_Lesson_Chosen:
             gr.update(visible=has_content),
         )
 
-    def on_change_page(
+    def on_change_progress_idx(
         self,
         meta: Meta,
         sheet: Sheet,

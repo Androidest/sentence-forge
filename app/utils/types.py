@@ -46,4 +46,5 @@ Event = Literal[
     "meta-correct_count",
     "meta-fav_count",
     "meta-total",
+    "input-error",
 ]

@@ -40,14 +40,13 @@ class Tab_Lesson_Chosen:
             self.display_lang_2 = gr.Markdown(elem_classes=["phrase"], scale=0, min_width=10)
 
             input_area = PageInputArea(em, state_lesson)
-            notice_area = PageNoticeArea(em, state_lesson)
+            PageNoticeArea(em, state_lesson)
             control_area = PageControlArea(
                 em=em, 
                 state_lesson=state_lesson, 
                 state_tts=state_tts, 
                 confirm_dialog=confirm_dialog,
                 lesson_gen_info_dialog=lesson_gen_info_dialog, 
-                notice_area=notice_area,
             )
             input_area.set_controler(control_area)
             

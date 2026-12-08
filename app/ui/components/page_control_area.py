@@ -13,7 +13,6 @@ from app.utils.sheet import Sheet
 from app.workflow._core_.tts_config import TTSConfig
 from app.utils.paths import PATH_AUDIO
 from app.utils.tools import to_safe_filename
-from app.ui.components.page_notice_area import PageNoticeArea
 
 class PageControlArea:
     def __init__(
@@ -23,12 +22,10 @@ class PageControlArea:
         state_tts: State_TTS, 
         confirm_dialog: ConfirmDialog, 
         lesson_gen_info_dialog: LessonGenInfoDialog,
-        notice_area: PageNoticeArea,
     ):
         self.em = em
         self.state_tts = state_tts
         self.state_lesson = state_lesson
-        self.notice_area = notice_area
 
         # control panel
         with gr.Row(min_height=10, elem_classes=["button-bar"]):
@@ -235,11 +232,11 @@ class PageControlArea:
         submit_fn = partial(self.on_click_submit, words)
         inputs=[self.state_lesson.cur_meta, self.state_lesson.cur_sheet, *input_boxes]
         outputs=[
-            self.notice_area.message, 
             self.state_lesson.cur_meta,
             self.state_lesson.m_progress_idx,
+            *self.em.trigger_outputs(["input-error"]),
             *self.em.trigger_outputs(["meta-is_passed", "meta-correct_count"]),
-            *self.em.trigger_outputs(["meta-progress_idx", "meta-fav_count"]), 
+            *self.em.trigger_outputs(["meta-progress_idx", "meta-is_favourite"]), 
         ]
 
         for i, tb in enumerate(input_boxes):
@@ -467,7 +464,7 @@ class PageControlArea:
 
         for w, iw in zip(words, inputs):
             if iw == "":
-                message = PageNoticeArea.format_error(msg="Please fill in all the blanks. ")
+                message = "Please fill in all the blanks. "
             elif iw != w:
                 incorrect_count += 1
                 if iw.lower() == w.lower():
@@ -475,24 +472,24 @@ class PageControlArea:
 
         if case_incorrect_count > 0:
             if case_incorrect_count == 1:
-                message += PageNoticeArea.format_error(msg=f"{case_incorrect_count} word has case issue. ")
+                message += f"{case_incorrect_count} word has case issue. "
             else:
-                message += PageNoticeArea.format_error(msg=f"{case_incorrect_count} words have case issue. ")
+                message += f"{case_incorrect_count} words have case issue. "
 
         incorrect_count = incorrect_count - case_incorrect_count
         if incorrect_count > 0:
             if incorrect_count == 1:
-                message += PageNoticeArea.format_error(msg=f"{incorrect_count} word is incorrect.")
+                message += f"{incorrect_count} word is incorrect."
             else:
-                message += PageNoticeArea.format_error(msg=f"{incorrect_count} words are incorrect.")
+                message += f"{incorrect_count} words are incorrect."
 
         new_meta = meta
-        switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-fav_count"])
         is_passed_outs = self.em.skip_trigger(["meta-is_passed", "meta-correct_count"])
+        switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-is_favourite"])
 
         if message == "":
-            message = PageNoticeArea.get_passed_msg()
             is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
+
             if not is_passed:
                 self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
                 new_meta = self.state_lesson.save_meta(meta)
@@ -501,12 +498,12 @@ class PageControlArea:
                 # If this page is already passed, this `submit` will switch to the next page.  
                 new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
                 is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
-                switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-fav_count"], new_meta, sheet)
+                switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-is_favourite"], new_meta, sheet)
 
         return (
-            gr.update(value=message, visible=message!=""),
             new_meta,
             new_meta.progress_idx,
+            *self.em.trigger(["input-error"], message),
             *is_passed_outs, 
             *switch_page_outs, 
         )

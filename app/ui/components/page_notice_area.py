@@ -39,17 +39,34 @@ class PageNoticeArea:
             outputs=[self.message, self.src_selector],
         )
 
+        self.em.on(["input-error"],
+            fn=self.on_change_input_error,
+            outputs=[self.message],
+        )
+
     def on_change_progress_idx_or_is_passed(
         self,
         meta: Meta,
         sheet: Sheet,
-    ) -> dict:
+    ) -> tuple:
         is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
         src = sheet[meta.progress_idx, "SRC"] if len(sheet) > meta.progress_idx else ""
         return (
             gr.update(value=self.get_passed_msg() if is_passed else ""),
             gr.update(value=src, visible=is_passed),
         )
+
+    def on_change_input_error(
+        self,
+        error_message: str,
+    ) -> tuple:
+        
+        if error_message == "":
+            formatted = self.get_passed_msg()
+        else:
+            formatted = self.format_error(msg=error_message)
+
+        return gr.update(value=formatted, visible=True)
 
     @staticmethod
     def format_error(msg: str) -> str:

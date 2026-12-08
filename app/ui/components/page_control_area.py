@@ -109,6 +109,17 @@ class PageControlArea:
             outputs=[self.audio_ctrl_panel],
         )
 
+        self.em.on(["hint"],
+            fn=self.on_change_hint,
+            outputs=[
+                self.hint,
+                self.prev_btn,
+                self.next_btn,
+                self.restart,
+                self.submit_btn,
+            ],
+        )
+
     def register_dialogs(
         self,
         lesson_gen_info_dialog: LessonGenInfoDialog,
@@ -220,12 +231,13 @@ class PageControlArea:
         self.hint.click(
             partial(self.on_click_hint, words),
             inputs=[*input_boxes],
-            outputs=[self.hint, *input_boxes],
+            outputs=[
+                *self.em.trigger_outputs(["hint"]),
+                *input_boxes,
+            ],
             show_progress="hidden",
             key="hint",
             queue=True,
-            concurrency_id="submit_and_render",
-            concurrency_limit=1,
         )
 
         # submit events
@@ -237,6 +249,8 @@ class PageControlArea:
             *self.em.trigger_outputs(["input-error"]),
             *self.em.trigger_outputs(["meta-is_passed", "meta-correct_count"]),
             *self.em.trigger_outputs(["meta-progress_idx", "meta-is_favourite"]), 
+            *input_boxes,
+            self.submit_btn,
         ]
 
         for i, tb in enumerate(input_boxes):
@@ -247,9 +261,6 @@ class PageControlArea:
                 show_progress="hidden",
                 key=f"tb{i}_submit",
                 queue=True,
-                concurrency_id="submit_and_render",
-                concurrency_limit=1,
-                trigger_mode="always_last",
             )
             
         self.submit_btn.click(
@@ -259,9 +270,6 @@ class PageControlArea:
             show_progress="hidden",
             key="submit",
             queue=True,
-            concurrency_id="submit_and_render",
-            concurrency_limit=1,
-            trigger_mode="always_last",
         )
 
     # region Rendering Events
@@ -306,6 +314,18 @@ class PageControlArea:
     ): 
         is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
         return gr.update(visible=is_passed)
+
+    def on_change_hint(
+        self, 
+        in_progress: bool,
+    ) -> tuple: 
+        return (
+            gr.update(interactive=not in_progress), 
+            gr.update(interactive=not in_progress), 
+            gr.update(interactive=not in_progress), 
+            gr.update(interactive=not in_progress), 
+            gr.update(interactive=not in_progress), 
+        )
 
     # endregion Rendering Events
     
@@ -453,13 +473,103 @@ class PageControlArea:
 
     # region Dynamic Input Events
     
-    def on_click_submit(
+    async def on_click_submit(
         self, 
         words: list[str], 
         meta: Meta, 
         sheet: Sheet,
         *inputs: gr.Component,
     ):
+        new_meta = meta
+        is_passed_outs = self.em.skip_trigger(["meta-is_passed", "meta-correct_count"])
+        switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-is_favourite"])
+
+        # Prevents duplicate clicks before re-rendering
+        yield (
+            gr.skip(), #skip
+            gr.skip(), #skip
+            *self.em.skip_trigger(["input-error"]), #skip
+            *is_passed_outs,  #skip
+            *switch_page_outs,  #skip
+            *[ gr.update(interactive=False) for _ in inputs ], # disable the inputs' submit
+            gr.update(interactive=False), # disable the submit_btn
+        )
+        
+        message = self.validate_inputs(inputs, words)
+
+        if message == "":
+            is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
+
+            if not is_passed:
+                self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
+                new_meta = self.state_lesson.save_meta(meta)
+                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
+            else:
+                # If this page is already passed, this `submit` will switch to the next page.  
+                new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
+                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
+                switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-is_favourite"], new_meta, sheet)
+
+        yield (
+            new_meta,
+            new_meta.progress_idx,
+            *self.em.trigger(["input-error"], message),
+            *is_passed_outs, 
+            *switch_page_outs, 
+            *[ gr.skip() for _ in inputs ],
+            gr.update(interactive=True),
+        )
+
+    async def on_click_hint(
+        self, 
+        words: list[str], 
+        *inputs: list[str],
+    ):
+        yield (
+            *self.em.trigger(["hint"], True),
+            *[ gr.update(interactive=False) for _ in inputs ],
+        )
+        
+        candidate = []
+        for i, (word, in_word) in enumerate(zip(words, inputs)):
+            if word != in_word:
+                candidate.append((i, word))
+
+        if not candidate:
+            yield (
+                *self.em.trigger(["hint"], False),
+                *[ gr.skip() for _ in inputs ],
+            )
+            return
+
+        chosen_word = random.sample(candidate, 1)
+        out_inputs = [ gr.update(interactive=False) ] * len(inputs)
+        for (i, word) in chosen_word:
+            masked_word = self.state_lesson.random_mask_word(word, mask_ratio=0.6)
+            out_inputs[i] = gr.update(value=masked_word, interactive=False, elem_id="word-wrapper")
+
+        yield (
+            *self.em.skip_trigger(["hint"]),
+            *out_inputs,
+        )
+
+        await asyncio.sleep(3)
+
+        out_inputs = []
+        for i, in_word in enumerate(inputs):
+            out_inputs.append(gr.update(value=in_word, interactive=True, elem_id=""))
+
+        yield (
+            *self.em.trigger(["hint"], False),
+            *out_inputs,
+        )
+
+    @staticmethod
+    def validate_inputs(
+        inputs: list[str], 
+        words: list[str], 
+    ) -> str:
+        
         message = ""
         incorrect_count = 0
         case_incorrect_count = 0
@@ -485,68 +595,6 @@ class PageControlArea:
             else:
                 message += f"{incorrect_count} words are incorrect."
 
-        new_meta = meta
-        is_passed_outs = self.em.skip_trigger(["meta-is_passed", "meta-correct_count"])
-        switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-is_favourite"])
-
-        if message == "":
-            is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
-
-            if not is_passed:
-                self.state_lesson.set_pass_phrase(meta, meta.progress_idx, True)
-                new_meta = self.state_lesson.save_meta(meta)
-                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
-            else:
-                # If this page is already passed, this `submit` will switch to the next page.  
-                new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
-                is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
-                switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-is_favourite"], new_meta, sheet)
-
-        return (
-            new_meta,
-            new_meta.progress_idx,
-            *self.em.trigger(["input-error"], message),
-            *is_passed_outs, 
-            *switch_page_outs, 
-        )
-
-    async def on_click_hint(
-        self, 
-        words: list[str], 
-        *inputs: list[str],
-    ):
-        candidate = []
-        for i, (word, in_word) in enumerate(zip(words, inputs)):
-            if word != in_word:
-                candidate.append((i, word))
-
-        if not candidate:
-            yield (
-                gr.update(interactive=True), 
-                *([gr.skip()]*len(inputs)),
-            )
-            return
-
-        chosen_word = random.sample(candidate, 1)
-        out_inputs = [ gr.update(interactive=False) ] * len(inputs)
-        for (i, word) in chosen_word:
-            masked_word = self.state_lesson.random_mask_word(word, mask_ratio=0.6)
-            out_inputs[i] = gr.update(value=masked_word, interactive=False, elem_id="word-wrapper")
-
-        yield (
-            gr.update(interactive=False), 
-            *out_inputs,
-        )
-
-        await asyncio.sleep(3)
-
-        out_inputs = []
-        for i, in_word in enumerate(inputs):
-            out_inputs.append(gr.update(value=in_word, interactive=True, elem_id=""))
-
-        yield (
-            gr.update(interactive=True), 
-            *out_inputs,
-        )
+        return message
 
     # endregion Dynamic Input Events

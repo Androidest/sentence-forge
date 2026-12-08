@@ -13,7 +13,7 @@ class PageInputArea:
     ):
         self.controller = None
 
-        @gr.render(show_progress="hidden", trigger_mode="always_last", queue=True, concurrency_id="submit_and_render", concurrency_limit=1, 
+        @gr.render(show_progress="hidden", queue=False,
             triggers=[state_lesson.m_progress_idx.change, state_lesson.cur_sheet.change], 
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
         )
@@ -51,7 +51,7 @@ class PageInputArea:
                             container=False, 
                             elem_classes=["word", "text-input"], 
                             interactive=True, 
-                            max_length=len(word)
+                            max_length=len(word),
                         )
 
                         # puctuation is a display-only text 
@@ -65,7 +65,7 @@ class PageInputArea:
                                 min_width=10, 
                                 container=False, 
                                 elem_classes=["word", "word-punct"], 
-                                interactive=False
+                                interactive=False,
                             )
 
                         input_boxes.append(input)

@@ -73,6 +73,15 @@ class LessonTitleBar:
             outputs=[self.c_favourite],
         )
 
+        self.em.on(["hint"],
+            fn=self.on_change_hint,
+            outputs=[
+                self.del_btn,
+                self.exit_btn,
+                self.rename_btn,
+            ],
+        )
+
     def register_events(self):
         self.exit_btn.click(
             self.on_exit_lesson, 
@@ -171,6 +180,17 @@ class LessonTitleBar:
     ):
         return f"★ Favourite: {meta.favourite_count}"
 
+    def on_change_hint(
+        self,
+        in_progress: bool,
+    ) -> tuple:
+
+        return (
+            gr.update(interactive=not in_progress),
+            gr.update(interactive=not in_progress),
+            gr.update(interactive=not in_progress),
+        )
+        
     # endregion Rendering events
     
     # region Click events

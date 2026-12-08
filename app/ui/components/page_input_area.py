@@ -13,7 +13,7 @@ class PageInputArea:
     ):
         self.controller = None
 
-        @gr.render(show_progress="hidden", queue=True, concurrency_id="submit_and_render", concurrency_limit=1, trigger_mode="always_last",
+        @gr.render(show_progress="hidden", trigger_mode="always_last", queue=True, concurrency_id="submit_and_render", concurrency_limit=1, 
             triggers=[state_lesson.m_progress_idx.change, state_lesson.cur_sheet.change], 
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
         )
@@ -27,9 +27,10 @@ class PageInputArea:
             src = sheet[meta.progress_idx, "SRC"]
             is_passed = state_lesson.is_phrase_passed(meta, meta.progress_idx)
 
-            with gr.Column(elem_classes=["lesson-content"]):
-                with gr.Row(elem_classes=["phrase-src"]):
+            with gr.Column(elem_classes=["lesson-content"], key="lesson-content"):
+                with gr.Row(elem_classes=["phrase-src"], key="phrase-src"):
 
+                    idx = 0
                     for word in src.split(' '):
 
                         # get the current word and punctuation(if exists)
@@ -40,8 +41,10 @@ class PageInputArea:
                             word = word[:-1]
 
                         # input to be fill-in
+                        idx += 1
                         input = gr.Textbox(
                             word if is_passed else "", 
+                            key=idx,
                             max_lines=1, 
                             scale=0, 
                             min_width=10, 
@@ -53,8 +56,10 @@ class PageInputArea:
 
                         # puctuation is a display-only text 
                         if punctuation != "":
+                            idx += 1
                             gr.Textbox(
                                 punctuation, 
+                                key=idx,
                                 max_lines=1, 
                                 scale=0, 
                                 min_width=10, 
@@ -75,7 +80,7 @@ class PageInputArea:
                     )
 
                     # A JS script runs on the frontend to control the textboxes color and the input hints feature
-                    gr.HTML(f"", elem_classes=["script"], js_on_load=f'window.updateTextboxes({all})')
+                    gr.HTML("", elem_classes=["script"], js_on_load=f'window.updateTextboxes({all})')
             
     def set_controler(
         self, 

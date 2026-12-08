@@ -249,6 +249,7 @@ class PageControlArea:
                 queue=True,
                 concurrency_id="submit_and_render",
                 concurrency_limit=1,
+                trigger_mode="always_last",
             )
             
         self.submit_btn.click(
@@ -260,6 +261,7 @@ class PageControlArea:
             queue=True,
             concurrency_id="submit_and_render",
             concurrency_limit=1,
+            trigger_mode="always_last",
         )
 
     # region Rendering Events
@@ -456,7 +458,7 @@ class PageControlArea:
         words: list[str], 
         meta: Meta, 
         sheet: Sheet,
-        *inputs
+        *inputs: gr.Component,
     ):
         message = ""
         incorrect_count = 0

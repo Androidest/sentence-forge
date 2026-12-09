@@ -87,6 +87,7 @@ class Tab_Lesson_List:
                 outputs=[
                     self.state_lesson.cur_meta,
                     self.state_lesson.cur_sheet,
+                    self.state_lesson.m_progress_idx,
                     *choose_lesson_outs,
                 ],
                 show_progress="hidden",
@@ -109,5 +110,6 @@ class Tab_Lesson_List:
         return (
             meta,
             sheet,
+            meta.progress_idx,
             *self.em.trigger(["choose-lesson"], meta, sheet),
         )

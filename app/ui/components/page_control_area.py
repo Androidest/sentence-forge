@@ -259,7 +259,7 @@ class PageControlArea:
                 inputs=inputs, 
                 outputs=outputs,
                 show_progress="hidden",
-                key=f"tb{i}_submit",
+                key=tb.key,
                 queue=True,
             )
             
@@ -494,10 +494,10 @@ class PageControlArea:
             *[ gr.update(interactive=False) for _ in inputs ], # disable the inputs' submit
             gr.update(interactive=False), # disable the submit_btn
         )
-        
-        message = self.validate_inputs(inputs, words)
 
-        if message == "":
+        error = self.validate_inputs(inputs, words)
+
+        if error == "":
             is_passed = self.state_lesson.is_phrase_passed(meta, meta.progress_idx)
 
             if not is_passed:
@@ -513,10 +513,10 @@ class PageControlArea:
         yield (
             new_meta,
             new_meta.progress_idx,
-            *self.em.trigger(["input-error"], message),
+            *self.em.trigger(["input-error"], error),
             *is_passed_outs, 
             *switch_page_outs, 
-            *[ gr.skip() for _ in inputs ],
+            *[ gr.update(interactive=True) for i in range(len(inputs)) ], 
             gr.update(interactive=True),
         )
 

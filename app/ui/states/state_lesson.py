@@ -50,11 +50,13 @@ class State_Lesson:
         if cur_lesson_name in metas:
             cur_meta = metas[cur_lesson_name]
             cur_sheet = self.load_sheet(cur_lesson_name)
+            m_progress_idx = cur_meta.progress_idx
             choose_lesson_outs = self.em.trigger(["choose-lesson"], cur_meta, cur_sheet)
             exit_lesson_outs = self.em.skip_trigger(["exit-lesson"])
         else:
             cur_meta = None
             cur_sheet = None
+            m_progress_idx = None
             choose_lesson_outs = self.em.skip_trigger(["choose-lesson"])
             exit_lesson_outs = self.em.trigger(["exit-lesson"])
 
@@ -64,6 +66,7 @@ class State_Lesson:
             cache,
             cur_meta,
             cur_sheet,
+            m_progress_idx,
             *choose_lesson_outs,
             *exit_lesson_outs,
         ) 
@@ -75,6 +78,7 @@ class State_Lesson:
             self.cache,
             self.cur_meta,
             self.cur_sheet,
+            self.m_progress_idx,
             *self.em.trigger_outputs(["choose-lesson"]),
             *self.em.trigger_outputs(["exit-lesson"]),
         )

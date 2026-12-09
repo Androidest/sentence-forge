@@ -42,14 +42,16 @@ class PageInputArea:
 
                         # input to be fill-in
                         idx += 1
+                        id = f"tb{idx}_submit"
                         input = gr.Textbox(
                             word if is_passed else "", 
-                            key=idx,
+                            key=id,
                             max_lines=1, 
                             scale=0, 
                             min_width=10, 
                             container=False, 
                             elem_classes=["word", "text-input"], 
+                            elem_id=id,
                             interactive=True, 
                             max_length=len(word),
                         )

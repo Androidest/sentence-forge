@@ -13,7 +13,7 @@ class PageInputArea:
     ):
         self.controller = None
 
-        @gr.render(show_progress="hidden", queue=False,
+        @gr.render(show_progress="hidden", queue=False, trigger_mode="once",
             triggers=[state_lesson.m_progress_idx.change, state_lesson.cur_sheet.change], 
             inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
         )

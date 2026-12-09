@@ -261,6 +261,7 @@ class PageControlArea:
                 show_progress="hidden",
                 key=tb.key,
                 queue=True,
+                trigger_mode="once", # force the submit function to be called once at a time.
             )
             
         self.submit_btn.click(
@@ -270,6 +271,7 @@ class PageControlArea:
             show_progress="hidden",
             key="submit",
             queue=True,
+            trigger_mode="once",
         )
 
     # region Rendering Events
@@ -472,7 +474,7 @@ class PageControlArea:
     # endregion Normal Events
 
     # region Dynamic Input Events
-    
+    # async can prevent the event from duplicate calling
     async def on_click_submit(
         self, 
         words: list[str], 
@@ -483,17 +485,7 @@ class PageControlArea:
         new_meta = meta
         is_passed_outs = self.em.skip_trigger(["meta-is_passed", "meta-correct_count"])
         switch_page_outs = self.em.skip_trigger(["meta-progress_idx", "meta-is_favourite"])
-
-        # Prevents duplicate clicks before re-rendering
-        yield (
-            gr.skip(), #skip
-            gr.skip(), #skip
-            *self.em.skip_trigger(["input-error"]), #skip
-            *is_passed_outs,  #skip
-            *switch_page_outs,  #skip
-            *[ gr.update(interactive=False) for _ in inputs ], # disable the inputs' submit
-            gr.update(interactive=False), # disable the submit_btn
-        )
+        is_next_page = False
 
         error = self.validate_inputs(inputs, words)
 
@@ -509,6 +501,7 @@ class PageControlArea:
                 new_meta = self.state_lesson.save_meta(meta, progress_idx=meta.progress_idx + 1)
                 is_passed_outs = self.em.trigger(["meta-is_passed", "meta-correct_count"], new_meta, sheet)
                 switch_page_outs = self.em.trigger(["meta-progress_idx", "meta-is_favourite"], new_meta, sheet)
+                is_next_page = True
 
         yield (
             new_meta,
@@ -516,7 +509,7 @@ class PageControlArea:
             *self.em.trigger(["input-error"], error),
             *is_passed_outs, 
             *switch_page_outs, 
-            *[ gr.update(interactive=True) for i in range(len(inputs)) ], 
+            *[ gr.update(interactive=not is_next_page) for i in range(len(inputs)) ], 
             gr.update(interactive=True),
         )
 

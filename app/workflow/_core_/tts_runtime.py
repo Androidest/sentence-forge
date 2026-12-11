@@ -5,11 +5,13 @@ from app.workflow._core_.tts_config import TTSConfig
 from app.workflow._core_.tts_providers.provider_base import TTSProvider
 from app.workflow._core_.tts_providers.openai import OpenAITTSProvider
 from app.workflow._core_.tts_providers.deepseek import DeepSeekTTSProvider
+from app.workflow._core_.tts_providers.doubao import DoubaoTTSProvider
 from app.utils.types import TTSProviderType
 
 PROVIDER_REGISTRY: dict[TTSProviderType, type[TTSProvider]] = {
     "openai": OpenAITTSProvider,
     "deepseek": DeepSeekTTSProvider,
+    "doubao": DoubaoTTSProvider,
 }
 
 class TTSRuntime:

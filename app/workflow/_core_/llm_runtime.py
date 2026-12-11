@@ -31,7 +31,7 @@ class LLMRuntime:
         model_kargs.update(overrides)
         del model_kargs['alias']
 
-        if model_kargs['model_provider'] == 'deepseek':
+        if model_kargs['model_provider'] == 'deepseek' or model_kargs['model_provider'] == 'openai':
             # deepseek does not support tools calling when using 'thinking'(by default)
             model_kargs['extra_body'] = {"thinking": {"type": "disabled"}}
 

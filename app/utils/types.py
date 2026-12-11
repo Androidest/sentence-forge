@@ -14,6 +14,7 @@ ProviderType = Literal[
 TTSProviderType = Literal[
     "openai", 
     "deepseek", 
+    "doubao",
 ]
 
 CEFRLevel = Literal[

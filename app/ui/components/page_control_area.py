@@ -260,7 +260,7 @@ class PageControlArea:
             self.submit_btn,
         ]
 
-        for i, tb in enumerate(input_boxes):
+        for tb in input_boxes:
             tb.submit(
                 submit_fn, 
                 inputs=inputs, 

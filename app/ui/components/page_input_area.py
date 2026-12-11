@@ -12,23 +12,21 @@ class PageInputArea:
         state_lesson: State_Lesson,         
     ):
         self.controller = None
-
-        @gr.render(show_progress="hidden", queue=False, trigger_mode="once",
-            triggers=[state_lesson.m_progress_idx.change, state_lesson.cur_sheet.change], 
-            inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
-        )
-        def render_lesson_content(meta: Meta, sheet: Sheet):
-            if not sheet:
-                return
-            
-            words: list[str] = []
-            all: list[str] = []
-            input_boxes: list[gr.Textbox] = []
-            src = sheet[meta.progress_idx, "SRC"]
-            is_passed = state_lesson.is_phrase_passed(meta, meta.progress_idx)
-
-            with gr.Column(elem_classes=["lesson-content"], key="lesson-content"):
-                with gr.Row(elem_classes=["phrase-src"], key="phrase-src"):
+        with gr.Column(elem_classes=["lesson-content"]):
+            with gr.Row(elem_classes=["phrase-src"]):
+                @gr.render(show_progress="hidden", queue=False, trigger_mode="once",
+                    triggers=[state_lesson.m_progress_idx.change, state_lesson.cur_sheet.change], 
+                    inputs=[state_lesson.cur_meta, state_lesson.cur_sheet],
+                )
+                def render_lesson_content(meta: Meta, sheet: Sheet):
+                    if not sheet:
+                        return
+                    
+                    words: list[str] = []
+                    all: list[str] = []
+                    input_boxes: list[gr.Textbox] = []
+                    src = sheet[meta.progress_idx, "SRC"]
+                    is_passed = state_lesson.is_phrase_passed(meta, meta.progress_idx)
 
                     idx = 0
                     for word in src.split(' '):
@@ -42,16 +40,14 @@ class PageInputArea:
 
                         # input to be fill-in
                         idx += 1
-                        id = f"tb{idx}_submit"
                         input = gr.Textbox(
                             word if is_passed else "", 
-                            key=id,
+                            key=f"tb{idx}_submit",
                             max_lines=1, 
                             scale=0, 
                             min_width=10, 
                             container=False, 
                             elem_classes=["word", "text-input"], 
-                            elem_id=id,
                             interactive=True, 
                             max_length=len(word),
                         )
@@ -61,7 +57,7 @@ class PageInputArea:
                             idx += 1
                             gr.Textbox(
                                 punctuation, 
-                                key=idx,
+                                key=f"tb{idx}_punct",
                                 max_lines=1, 
                                 scale=0, 
                                 min_width=10, 

@@ -87,6 +87,7 @@
     color: #452e6b !important;
 }
 
+.phrase-src > .row,
 .phrase-src {
     width: 100%;
     display: flex;

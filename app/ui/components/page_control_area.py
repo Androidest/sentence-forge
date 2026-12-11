@@ -58,8 +58,8 @@ class PageControlArea:
         # audio control panel
         # visible=is_passed
         with gr.Row(min_height=10, elem_classes=["button-bar"]) as self.audio_ctrl_panel:
-            with gr.Column(scale=0, min_width=150):
-                self.read = gr.Button("🕪 read (End)", elem_id="read")
+            with gr.Column(scale=0, min_width=160):
+                self.read = gr.Button("🕪 read (⌨End)", elem_id="read")
                 shorcuts["End"] = "read"
             with gr.Column(scale=0, min_width=150):
                 # not interactive after switching pages, but becomes interactive once the `speak` button is clicked

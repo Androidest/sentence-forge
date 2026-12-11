@@ -49,3 +49,14 @@ Event = Literal[
     "input-error",
     "hint",
 ]
+
+KeyCode = Literal[
+    "Unidentified", "Alt", "CapsLock", "Control", "Fn", "ScrollLock",
+    "Shift", "Symbol", "Enter", "Tab", "ArrowDown", "ArrowLeft",
+    "ArrowRight", "ArrowUp", "Home", "End", "PageUp", "PageDown",
+    "Backspace", "Clear", "Copy", "Cut", "Delete",
+    "Insert", "Paste", "Redo", "Undo", "Accept", "Again", "Cancel",
+    "ContextMenu", "Escape", "Execute", "Find", "Help", "Select",
+    "ZoomIn", "ZoomOut",
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+]

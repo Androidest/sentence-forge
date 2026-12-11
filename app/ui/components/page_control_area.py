@@ -13,6 +13,8 @@ from app.utils.sheet import Sheet
 from app.workflow._core_.tts_config import TTSConfig
 from app.utils.paths import PATH_AUDIO
 from app.utils.tools import to_safe_filename
+from app.ui.components.shortcut import Shortcut
+from app.utils.types import KeyCode
 
 class PageControlArea:
     def __init__(
@@ -26,6 +28,7 @@ class PageControlArea:
         self.em = em
         self.state_tts = state_tts
         self.state_lesson = state_lesson
+        shorcuts: dict[KeyCode, str] = {}
 
         # control panel
         with gr.Row(min_height=10, elem_classes=["button-bar"]):
@@ -36,12 +39,14 @@ class PageControlArea:
                 self.restart = gr.Button("↺")
             with gr.Column(scale=0, min_width=100):
                 # interactive=progress_idx > 0
-                self.prev_btn = gr.Button("◀")
+                self.prev_btn = gr.Button("▲", elem_id="prev-btn")
+                shorcuts["ArrowUp"] = "prev-btn"
             with gr.Column(scale=0, min_width=120):
-                self.submit_btn = gr.Button("⏏ submit", elem_classes=["submit-button"])
+                self.submit_btn = gr.Button("↪] submit ", elem_classes=["submit-button"])
             with gr.Column(scale=0, min_width=100):
                 # interactive=progress_idx < len(sheet)-1
-                self.next_btn = gr.Button("▶")
+                self.next_btn = gr.Button("▼", elem_id="next-btn")
+                shorcuts["ArrowDown"] = "next-btn"
             with gr.Column(scale=0, min_width=50):
                 # visible = meta.name != FAV_LESSON, elem_classes="favourite-on" if is_favourite else "favourite-off"
                 self.fav_toggle_btn = gr.Button("★") 
@@ -54,7 +59,8 @@ class PageControlArea:
         # visible=is_passed
         with gr.Row(min_height=10, elem_classes=["button-bar"]) as self.audio_ctrl_panel:
             with gr.Column(scale=0, min_width=150):
-                self.read = gr.Button("🕪 read")
+                self.read = gr.Button("🕪 read (End)", elem_id="read")
+                shorcuts["End"] = "read"
             with gr.Column(scale=0, min_width=150):
                 # not interactive after switching pages, but becomes interactive once the `speak` button is clicked
                 self.regenerate_read = gr.Button("🕪 re-generate", interactive=False)
@@ -70,6 +76,7 @@ class PageControlArea:
             buttons=[],
         )
 
+        Shortcut(key_mapping=shorcuts)
         self.register_rendering_events()
         self.register_dialogs(
             lesson_gen_info_dialog=lesson_gen_info_dialog, 

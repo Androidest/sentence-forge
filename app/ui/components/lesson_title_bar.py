@@ -5,6 +5,7 @@ from app.ui.dialogs.confirm_dialog import ConfirmDialog, ConfirmDialogData
 from app.ui.models.meta import Meta
 from app.ui.states.state_lesson import State_Lesson, FAV_LESSON
 from app.utils.sheet import Sheet
+from app.ui.components.shortcut import Shortcut
 
 class LessonTitleBar:
 
@@ -20,7 +21,8 @@ class LessonTitleBar:
         
         with gr.Row(elem_classes=["lesson-title-bar"]):
             # back button
-            self.exit_btn = gr.Button("↩", variant="secondary", size="sm", elem_classes=["exit-button"], scale=0)
+            self.exit_btn = gr.Button("↩", variant="secondary", size="sm", elem_id="exit-button", scale=0)
+            Shortcut({"Escape": "exit-button"})
 
             # edit name button
             with gr.Column(scale=0, min_width=40) as self.rename_wrapper:

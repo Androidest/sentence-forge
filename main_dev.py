@@ -17,14 +17,13 @@ if __name__ == "__main__":
 
     # launch the app
     service = UIService(debug=True)
+    # `demo` is a predefined name used for hot reloading
+    # It will report: AttributeError: module '__main__' has no attribute 'demo',
+    # if `demo` is not defined inside __main__
+    demo = service.body 
     service.launch(
         url=config.HOST, 
         port=config.PORT, 
         share=config.SHARE,
         inbrowser=True,
     )
-
-    # `demo` is a predefined name used for hot reloading
-    # It will report: AttributeError: module '__main__' has no attribute 'demo',
-    # if `demo` is not defined inside __main__
-    demo = service.body 

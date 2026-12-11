@@ -4,6 +4,7 @@ const COLOR_INCORRECT = "#e39696";
 const COLOR_CORRECT = "#47c7b8";
 const COLOR_PARTIALLY_CORRECT = "#4783c7";
 const COLOR_PARTIALLY_CORRECT_CASE = "#e4ba4d";
+window.shortcuts = {}
 
 function update_input_color(val, target_word, input) {
     const partial_target = target_word.substring(0, val.length);
@@ -84,8 +85,23 @@ window.updateTextboxes = function (words) {
     }
 };
 
-window.test = function (words) {
-    alert(words);
+window.setShortcut = function(shorcuts) {
+    window.shortcuts = { ...window.shortcuts, ...shorcuts };
+};
+
+function enableShortcut() {
+    document.addEventListener("keydown", (event) => {
+        if (event.key in shortcuts) {
+            event.preventDefault();
+            btn = document.getElementById(shortcuts[event.key])
+            if (btn) {
+                btn.click()
+                console.log(`Shortcut pressed: ${event.key} -> ${shortcuts[event.key]}`)
+            } else {
+                console.error(`Shortcut pressed: ${event.key}. Invalid button: ${shortcuts[event.key]}`)
+            }
+        }
+    });
 };
 
 function enableWordNavigation() {
@@ -197,4 +213,7 @@ function enableWordNavigation() {
     });
 };
 
+
+
 enableWordNavigation()
+enableShortcut()

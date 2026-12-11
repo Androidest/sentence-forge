@@ -59,7 +59,7 @@ class Tab_Lesson_List:
         lesson_name = meta.name
 
         # Wrapper
-        with gr.Column(variant="panel", elem_id="card-item", scale=0):
+        with gr.Column(variant="panel", elem_id="card-item", scale=0, key=meta.name):
             
             # Difficulty on the top right.
             if lesson_name != FAV_LESSON:

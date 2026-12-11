@@ -23,7 +23,7 @@ class LessonTitleBar:
             self.exit_btn = gr.Button("↩", variant="secondary", size="sm", elem_classes=["exit-button"], scale=0)
 
             # edit name button
-            with gr.Column(scale=0, min_width=40):
+            with gr.Column(scale=0, min_width=40) as self.rename_wrapper:
                 self.rename_btn = gr.Button("✏️", elem_id="rename-btn")
 
             # lesson name
@@ -53,7 +53,7 @@ class LessonTitleBar:
                 self.c_learning,
                 self.c_difficulty,
                 self.c_favourite,
-                self.rename_btn,
+                self.rename_wrapper,
                 self.del_btn,
             ],
         )        
@@ -155,7 +155,7 @@ class LessonTitleBar:
             gr.update(value=f"Learning: {meta.gen_params.source_language}", visible=not is_FAV_LESSON), # c_learning
             gr.update(value=f"Difficulty: {meta.gen_params.difficulty}", visible=not is_FAV_LESSON), # c_difficulty
             gr.update(visible=not is_FAV_LESSON), # c_favourite
-            gr.update(render=not is_FAV_LESSON), # rename_btn
+            gr.update(visible=not is_FAV_LESSON), # rename_btn
             gr.update(visible=not is_FAV_LESSON), # del_btn
         )
     
